@@ -297,6 +297,9 @@ html.dark .res.wait,html.dark .dif{color:#ffcf7a}
 </div></div>
 
 <div id="fp" onclick="if(event.target==this)closeF()"><div>
+  <h3>🔎 요청ID로 찾기</h3>
+  <div class="sbox" style="margin:0">🔍<input id="idq" inputmode="numeric" autocomplete="off" placeholder="요청ID 입력 (일부만 넣어도 돼요)" oninput="drawId()" onkeydown="if(event.key==='Enter'){event.preventDefault();pickId(0)}"></div>
+  <div id="idr"></div>
   <h3>🔵 상차지</h3><div class="g2" id="fa"></div>
   <h3>🔴 하차지</h3><div class="g2" id="fb"></div>
   <h3>배송유형</h3><div class="g2" id="ft"></div>
@@ -556,7 +559,39 @@ function opts(id, rs, key, v, skip) {
   });
   $("f" + id).innerHTML = h;
 }
-function tabRows() { return data.rows.filter(function (r) { return tab == 0 ? r.miss : !r.miss; }); }
+/* 미배차 탭: 지금부터 가장 임박한 시간 순 → 이미 지난 건은 그 뒤(방금 지난 것부터) → 시간 모르는 건 맨 끝 */
+function urg(r, now) { return !r.key ? 2 : r.key < now ? 1 : 0; }
+function tabRows() {
+  var rs = data.rows.filter(function (r) { return tab == 0 ? r.miss : !r.miss; });
+  if (tab == 0) {
+    var now = Date.now();
+    rs.sort(function (a, b) { var ua = urg(a, now), ub = urg(b, now); return (ua - ub) || (ua == 1 ? b.key - a.key : a.key - b.key) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+  }
+  return rs;
+}
+/* 배차 고르기 맨 위: 요청ID(order_id)로 찾기 — 지금 날짜 전체(미배차·확정 모두)에서 */
+var idHits = [];
+function drawId() {
+  var v = ($("idq").value || "").replace(/\D/g, ""), h = "";
+  idHits = [];
+  if (v && data) {
+    idHits = data.rows.filter(function (r) { return r.id.indexOf(v) >= 0; })
+      .sort(function (a, b) { return ((a.id === v ? 0 : 1) - (b.id === v ? 0 : 1)) || (a.id.indexOf(v) - b.id.indexOf(v)) || (a.key - b.key); }).slice(0, 8);
+    idHits.forEach(function (r, i) {
+      h += "<div class='o2' style='margin-top:6px;display:block' onclick='pickId(" + i + ")'><b>" + esc(r.id) + "</b> · " + esc((r.time || "").trim()) + " · " + esc(r.a) + " → " + esc(r.b) +
+        " <i>" + (r.miss ? "미배차" : "확정") + "</i></div>";
+    });
+    if (!idHits.length) h = "<div style='margin-top:6px;color:var(--mute);font-size:13px'>이 날짜(" + esc(D || "") + ")에 맞는 요청ID가 없어요 — 위에서 날짜를 바꿔 보세요</div>";
+  }
+  $("idr").innerHTML = h;
+}
+function pickId(i) {
+  var r = idHits[i]; if (!r) return;
+  tab = r.miss ? 0 : 1; F = F0(); curId = r.id; cur = 0;
+  $("idq").value = ""; $("idr").innerHTML = ""; idHits = [];
+  closeF(); render();
+  toast("요청ID " + r.id + " 찾았어요 ✅");
+}
 function rows() { return tabRows().filter(function (r) { return pass(r); }); }
 function drawF() {
   var rs = tabRows(); opts("a", rs, fa, F.a, "a"); opts("b", rs, fb, F.b, "b"); opts("t", rs, ty, F.t, "t");
