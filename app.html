@@ -1,0 +1,920 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<title>용마쿠팡파트너</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1e2b47">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<!-- 관제판(https://yongma-tms.parkjunghun95.workers.dev/web/)과 같은 창고(수파베이스)를 직접 읽고 쓴다. 공개 키만 들어 있다(비밀 키 아님). -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<style>
+/* 크롬 '웹사이트 어둡게'는 다크 지원을 밝힌 페이지는 건드리지 않음 → 지원한다고 밝히고, 색은 아래에서 모두 밝게 직접 지정 */
+:root{color-scheme:light dark}
+input,select,textarea,button{color-scheme:light}
+:root{--navy:#1e2b47;--navy2:#2c3d66;--brown:#6b1414;--red:#e3352b;--orange:#f5a623;--green:#8cc63f;--blue:#39aae4;--ink:#1f2430;--mute:#7a8294;--line:#e8ebf2;--bg:#f5f6fb;--card:#fff;--pend:#e3352b;--pendBg:#fff0ee;--conf:#1f9d63;--confBg:#e9f8f0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;display:flex;flex-direction:column;letter-spacing:-.01em}
+button{font:inherit;border:0;cursor:pointer}
+button:disabled{opacity:.4}
+/* 머리 */
+#hd{background:#fff;padding:12px 16px 0;box-shadow:0 2px 10px rgba(30,43,71,.06);position:relative;z-index:3}
+.brandRow{display:flex;align-items:center;gap:11px}
+.logo{width:42px;height:42px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.12);background:#fff;flex:none;object-fit:cover}
+.ttl{flex:1;min-width:0}
+.ttl b{display:block;font-size:18px;color:var(--navy);font-weight:800;letter-spacing:-.03em}
+.ttl small{display:block;font-size:12px;color:var(--mute);margin-top:1px}
+.ref{width:42px;height:42px;border-radius:14px;background:#eef4ff;color:var(--navy);flex:none;display:flex;align-items:center;justify-content:center}
+.band{height:4px;border-radius:2px;margin:12px -16px 0;background:linear-gradient(90deg,var(--brown) 0 22%,var(--red) 22% 40%,var(--orange) 40% 58%,var(--green) 58% 78%,var(--blue) 78% 100%)}
+/* 메뉴 */
+#nav{display:flex;gap:6px;margin:12px 16px 4px;background:#e9ecf4;border-radius:16px;padding:4px}
+#nav button{flex:1;padding:10px 0;border-radius:12px;background:transparent;color:#5d6578;font-weight:700;font-size:15px}
+#nav button.on{background:#fff;color:var(--navy);box-shadow:0 2px 6px rgba(30,43,71,.12)}
+.view{display:none;flex:1;flex-direction:column;min-height:0}
+.view.on{display:flex}
+/* 배차 */
+.bar1{display:flex;gap:8px;align-items:center;padding:8px 16px 4px}
+.bar1 select{flex:1;font:inherit;font-size:15px;font-weight:700;color:var(--navy);padding:9px 12px;border:1.5px solid var(--line);border-radius:14px;background:#fff}
+#tabs{display:flex;gap:8px;padding:6px 16px}
+.t{flex:1;text-align:center;padding:10px 0;border-radius:14px;font-weight:800;font-size:15px;background:#fff;color:#8a90a0;border:1.5px solid var(--line)}
+.t i{font-style:normal;display:inline-block;min-width:26px;padding:1px 7px;margin-left:5px;border-radius:10px;background:#eef0f5;font-size:13px}
+#t0.on{background:var(--pendBg);color:var(--pend);border-color:#ffd3cd}#t0.on i{background:var(--pend);color:#fff}
+#t1.on{background:var(--confBg);color:var(--conf);border-color:#bfead4}#t1.on i{background:var(--conf);color:#fff}
+#fbar{padding:4px 16px 6px}
+.fbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 0;border-radius:16px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:16px;box-shadow:0 4px 12px rgba(30,43,71,.18)}
+#fsum{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.c{padding:5px 10px;border-radius:12px;background:#eef4ff;color:var(--navy);font-size:13px;font-weight:700}
+.c.x{background:#fff;color:var(--mute);border:1px solid var(--line)}
+#st{display:none;margin:2px 16px 6px;padding:9px 12px;border-radius:12px;background:#fff6e5;color:#a86400;font-size:13px;font-weight:700}
+#st.ok{background:var(--confBg);color:var(--conf)}#st.er{background:var(--pendBg);color:var(--pend)}
+#main{flex:1;overflow:auto;padding:2px 16px 10px}
+.pos{display:flex;justify-content:center;gap:5px;margin:4px 0 10px;color:var(--mute);font-weight:700;font-size:13px}
+.pos b{color:var(--navy)}
+.card{background:var(--card);border-radius:24px;padding:18px 18px 16px;box-shadow:0 6px 20px rgba(30,43,71,.08);position:relative;overflow:hidden}
+.card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pend)}
+.card.cf:before{background:var(--conf)}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tm{font-size:26px;font-weight:800;color:var(--navy);letter-spacing:-.03em}
+.ty{padding:4px 10px;border-radius:10px;color:#fff;font-weight:800;font-size:13px}
+.ho{font-weight:800;color:#4b5366;font-size:15px}
+.badge{font-size:12px;border-radius:9px;padding:3px 8px;font-weight:700;background:#fff4e0;color:#b36b00}
+.badge.sent{background:var(--confBg);color:var(--conf)}
+.rt{margin:14px 0 6px;position:relative;padding-left:22px}
+.rt:before{content:"";position:absolute;left:6px;top:10px;bottom:10px;width:2px;background:repeating-linear-gradient(var(--line) 0 4px,transparent 4px 8px)}
+.rt div{position:relative;font-size:17px;font-weight:700;line-height:1.5;margin:2px 0}
+.rt div:before{content:"";position:absolute;left:-21px;top:7px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--blue)}
+.rt div.to:before{border-color:var(--red)}
+.rt span{font-size:12px;color:var(--mute);font-weight:600;margin-right:6px}
+.l2{color:var(--mute);font-size:12px;margin:2px 0 14px}
+.f{display:grid;gap:10px}
+.fi{display:flex;align-items:center;gap:8px;background:#f7f8fc;border:1.5px solid var(--line);border-radius:16px;padding:0 12px}
+.fi:focus-within{border-color:var(--navy);background:#fff}
+.fi em{font-style:normal;font-size:18px;width:24px;text-align:center}
+.fi input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:19px;padding:14px 0;outline:none;color:var(--ink)}
+.cur{background:#f3f9f6;border-radius:16px;padding:14px;font-size:17px;font-weight:700;color:var(--navy);line-height:1.7;margin:4px 0 12px}
+.edit{width:100%;padding:14px;border-radius:16px;background:#fff;color:var(--navy);border:1.5px solid var(--line);font-weight:800}
+.res{font-size:13px;margin-top:12px}.res.ok{color:var(--conf)}.res.er{color:var(--pend)}
+#bar{background:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;box-shadow:0 -2px 12px rgba(30,43,71,.06)}
+#bar button{padding:16px 0;font-size:17px;font-weight:800;border-radius:16px}
+#bp,#bn{flex:1;background:#eef0f5;color:var(--navy)}
+#bs{flex:3;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;box-shadow:0 4px 12px rgba(30,43,71,.25)}
+/* 필터 패널 */
+#fp{position:fixed;inset:0;background:rgba(20,30,50,.5);display:none;z-index:8;align-items:flex-end}
+#fp>div{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:20px 16px 16px;max-height:85%;overflow:auto}
+#fp h3{margin:0 0 8px;font-size:14px;color:#4b5366}
+.g2{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.o2{padding:9px 14px;border-radius:14px;background:#f5f6fa;border:1.5px solid var(--line);font-size:14px;font-weight:600}
+.o2.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.o2 i{font-style:normal;opacity:.7;margin-left:4px;font-size:12px}
+.row{display:flex;gap:8px}
+.row button{padding:14px;border-radius:14px;font-weight:800}
+/* 주소록 */
+.sbox{margin:8px 16px 6px;display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:0 12px}
+.sbox input{flex:1;border:0;outline:none;font:inherit;font-size:16px;padding:12px 0;background:transparent}
+#plist{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 16px 16px}
+.ph{display:grid;grid-template-columns:28% minmax(0,1fr) 58px;gap:8px;padding:0 28px 6px;font-size:12px;color:var(--mute);font-weight:700}
+.pr{display:grid;grid-template-columns:28% minmax(0,1fr) 58px;gap:8px;align-items:center;background:#fff;border-radius:18px;padding:12px;margin-bottom:8px;box-shadow:0 3px 10px rgba(30,43,71,.06)}
+.pr>*{min-width:0}
+.pn{font-weight:800;color:var(--navy);font-size:15px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.pn small{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px;background:#eef4ff;color:var(--blue)}
+.pa{font-size:14px;color:#3d4454;line-height:1.45;-webkit-user-select:text;user-select:text;word-break:keep-all;overflow-wrap:anywhere}
+/* 오늘 현황 */
+.sum{margin:4px 16px 6px;background:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 3px 10px rgba(30,43,71,.06)}
+.sumRow{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.sumRow div{text-align:center;flex:1}
+.sumRow b{display:block;font-size:20px;font-weight:800;color:var(--navy)}
+.sumRow span{font-size:12px;color:var(--mute);font-weight:700}
+.sumRow .pc b{color:var(--conf)}.sumRow .pe b{color:var(--pend)}
+.prog{height:8px;border-radius:4px;background:#ffe5e1;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3ccf8e,var(--conf))}
+/* 전화 · 차량 고르기 */
+.tel{display:inline-block;margin-top:6px;padding:8px 14px;border-radius:12px;background:var(--confBg);color:var(--conf);text-decoration:none;font-weight:800}
+.pick{width:100%;padding:13px;border-radius:16px;background:#fff6e5;color:#a86400;font-weight:800;margin-bottom:10px;border:1.5px dashed #f5c77a}
+#vp{position:fixed;inset:0;background:rgba(20,30,50,.5);display:none;z-index:8;align-items:flex-end}
+#vp>div{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:16px 16px 12px;height:78%;display:flex;flex-direction:column}
+#vp h3{margin:0 0 8px;font-size:16px;color:var(--navy)}
+#vlist{flex:1;overflow-y:auto;margin-top:6px}
+.vr{display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;background:#f7f8fc;margin-bottom:8px}
+.vr div{flex:1;min-width:0}
+.vr b{display:block;font-size:17px;color:var(--navy)}
+.vr span{font-size:13px;color:var(--mute)}
+.vr em{font-style:normal;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:#eef4ff;color:var(--blue);white-space:nowrap}
+.vr em.hot{background:var(--confBg);color:var(--conf)}
+.pa em{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:3px}
+.cp{padding:12px 0;border-radius:14px;background:#fff3e0;color:#b36b00;font-weight:800;font-size:14px}
+.cp.done{background:var(--confBg);color:var(--conf)}
+.msg{padding:36px 18px;text-align:center;color:var(--mute);line-height:1.6}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(30,43,71,.94);color:#fff;padding:11px 18px;border-radius:14px;font-weight:700;font-size:14px;display:none;z-index:20;white-space:nowrap}
+#ov{position:fixed;inset:0;background:rgba(20,30,50,.5);display:none;align-items:center;justify-content:center;z-index:9}
+#ov>div{background:#fff;border-radius:22px;padding:24px 26px;text-align:center;min-width:250px;max-width:88%}
+#ov .i{font-size:40px}
+#dpo{position:fixed;inset:0;background:rgba(20,30,50,.5);display:none;align-items:center;justify-content:center;z-index:9}
+#dpo>div{background:#fff;border-radius:22px;padding:22px 22px 18px;text-align:center;width:300px;max-width:88%}
+#dpo input{width:100%;box-sizing:border-box;font:inherit;font-size:20px;font-weight:700;padding:12px;border:2px solid #d6dbe4;border-radius:14px;margin:12px 0 6px;text-align:center;color-scheme:light}
+#dpo .row{display:flex;gap:8px;margin-top:12px}#dpo .row button{flex:1;font:inherit;font-size:16px;font-weight:700;padding:13px;border-radius:14px;border:0}
+#dpo .go{background:#1e2b47;color:#fff}#dpo .no{background:#eef1f5;color:#39404f}
+html.dark #dpo>div{background:var(--card);color:var(--ink)}html.dark #dpo input{background:var(--card);color:var(--ink);border-color:var(--line);color-scheme:dark}html.dark #dpo .no{background:var(--line);color:var(--ink)}
+#ob{margin-top:14px;padding:11px 22px;border-radius:12px;background:var(--navy);color:#fff;font-weight:700}
+/* ── 한 화면 맞춤 (휴대폰 한 화면에 입력 카드까지 다 보이게) ── */
+html,body{overflow-x:hidden;max-width:100%}
+#hd{padding:8px 14px 0}
+.logo{width:34px;height:34px;border-radius:10px}
+.ttl b{font-size:16px}
+.ttl small{font-size:11px}
+.ref{width:36px;height:36px;border-radius:12px}
+.band{height:3px;margin:8px -14px 0}
+#nav{margin:8px 14px 2px;padding:3px;border-radius:14px}
+#nav button{padding:7px 0;font-size:14px;border-radius:11px}
+.bar1{padding:6px 14px 2px;gap:8px}
+.bar1 select{padding:7px 10px;font-size:14px;border-radius:12px;flex:0 0 auto;width:42%}
+.sum{flex:1;margin:0;padding:6px 10px;border-radius:12px;box-shadow:none;border:1.5px solid var(--line)}
+.sumL{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--mute);font-weight:700;white-space:nowrap}
+.sumL b{font-size:14px;color:var(--navy);font-weight:800}.sumL .pc{color:var(--conf)}.sumL .pe{color:var(--pend)}
+.prog{height:5px;margin-top:5px}
+#tabs{padding:4px 14px;gap:6px}
+.t{padding:7px 0;font-size:14px;border-radius:12px}
+#fbar{padding:2px 14px 4px}
+.fbtn{padding:9px 0;font-size:15px;border-radius:13px}
+#fsum{margin-top:6px}
+#fsum:empty{display:none}
+#st{margin:0 14px 4px;padding:7px 10px}
+#main{padding:0 14px 8px}
+.pos{margin:2px 0 6px;font-size:12px}
+.card{border-radius:20px;padding:12px 14px 12px 16px}
+.tm{font-size:22px}
+.rt{margin:8px 0 2px;padding-left:20px}
+.rt div{font-size:15px;line-height:1.35;margin:1px 0}
+.rt div:before{left:-19px;top:5px;width:10px;height:10px}
+.rt:before{left:5px}
+.l2{margin:2px 0 8px}
+.pick{padding:9px;font-size:14px;margin-bottom:8px;border-radius:13px}
+.f{gap:7px;grid-template-columns:minmax(0,1fr)}
+.fi{min-width:0;border-radius:13px;padding:0 10px}
+.fi em{font-size:16px;width:20px}
+.fi input{font-size:17px;padding:10px 0;width:100%}
+.cur{padding:10px 12px;font-size:16px;line-height:1.55;margin:2px 0 8px}
+.tel{margin-top:4px;padding:6px 12px}
+.edit{padding:10px}
+.res{margin-top:8px}
+#bar{padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+#bar button{padding:13px 0;font-size:16px;border-radius:14px}
+@media (max-height:700px){.ttl small{display:none}.l2{display:none}}
+.bar1 select{width:34%}
+.sumL{font-size:11px}.sumL b{font-size:13px}
+.frow{display:flex;gap:8px}
+.frow .fbtn{flex:1}
+.pbtn{flex:none;padding:0 14px;border-radius:13px;background:#fff3e0;color:#b36b00;font-weight:800;font-size:15px;border:1.5px solid #f5c77a}
+#clip:empty{display:none}
+#clip{margin-top:6px;padding:8px 10px;border-radius:12px;background:#eef4ff;color:var(--navy);font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+#clip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clip button{padding:6px 10px;border-radius:10px;background:var(--navy);color:#fff;font-size:12px;font-weight:800;flex:none}
+#clip button.x{background:transparent;color:var(--mute);padding:6px 4px}
+#pp{position:fixed;inset:0;background:rgba(20,30,50,.5);display:none;z-index:8;align-items:flex-end}
+#pp>div{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:18px 16px 14px}
+#pp h3{margin:0 0 6px;font-size:16px;color:var(--navy)}
+#pta{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:#f7f8fc;resize:none}
+/* ── 설정 화면 ── */
+#nav button{font-size:13px}
+.set{flex:1;overflow-y:auto;padding:6px 14px 20px}
+.sc{background:#fff;border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 3px 10px rgba(30,43,71,.06)}
+.sc h4{margin:0 0 10px;font-size:15px;color:var(--navy)}
+.sc p{margin:8px 0 0;font-size:13px;color:var(--mute);line-height:1.55}
+.seg{display:flex;gap:6px;background:#eef0f5;border-radius:12px;padding:3px}
+.seg button{flex:1;padding:10px 0;border-radius:10px;background:transparent;color:#5d6578;font-weight:700;font-size:14px}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:0 2px 6px rgba(30,43,71,.12)}
+.sbtn{display:block;width:100%;text-align:center;margin-top:10px;padding:12px 0;border-radius:12px;background:#eef4ff;color:var(--navy);font-weight:800;font-size:14px;text-decoration:none}
+/* ── 글자 크게 ── */
+html.big body{zoom:1.12}
+/* ── 어두운 화면 ── */
+html.dark{--ink:#e7ebf3;--mute:#9aa3b5;--line:#2c3547;--bg:#0e131d;--card:#182030;--pend:#ff6b5e;--pendBg:#3a1f1f;--conf:#41d394;--confBg:#15302a}
+html.dark body{background:var(--bg);color:var(--ink)}
+html.dark #hd,html.dark #bar{background:#141b28;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+html.dark .ttl b,html.dark .tm,html.dark .pos b,html.dark .pn,html.dark .vr b,html.dark .sc h4,html.dark #pp h3,html.dark #vp h3,html.dark .sumL b{color:#e9eeff}
+html.dark .ref{background:#22304a;color:#cfe0ff}
+html.dark #nav,html.dark .seg{background:#1b2333}
+html.dark #nav button,html.dark .seg button{color:#8f99ad}
+html.dark #nav button.on,html.dark .seg button.on{background:#2b3854;color:#fff;box-shadow:none}
+html.dark .bar1 select,html.dark .sum,html.dark .t,html.dark .sbox,html.dark .sc,html.dark .pr,html.dark .card,html.dark #fp>div,html.dark #vp>div,html.dark #pp>div,html.dark #ov>div{background:var(--card);color:var(--ink);border-color:var(--line)}
+html.dark .bar1 select{color:#e9eeff}
+html.dark .t{color:#8f99ad}
+html.dark .t i,html.dark .c.x{background:#232c3e;color:#b6bfd0;border-color:var(--line)}
+html.dark #t0.on{border-color:#6a2c2c}html.dark #t1.on{border-color:#25553f}
+html.dark .c,html.dark #clip,html.dark .sbtn,html.dark .pn small{background:#22304a;color:#cfe0ff}
+html.dark .fbtn,html.dark #bs{background:linear-gradient(135deg,#2f4b8a,#3d5fae);box-shadow:none}
+html.dark #st{background:#3a2f17;color:#ffcf7a}
+html.dark .ho{color:#c3cad8}
+html.dark .badge{background:#3a2f17;color:#ffcf7a}
+html.dark .rt div:before{background:var(--card)}
+html.dark .fi,html.dark .vr,html.dark #pta,html.dark .o2{background:#111827;border-color:var(--line);color:var(--ink)}
+html.dark .fi:focus-within{background:#0f1522;border-color:#5b7cc4}
+html.dark .fi input,html.dark .sbox input{color:var(--ink)}
+html.dark .fi input::placeholder,html.dark .sbox input::placeholder{color:#6d778a}
+html.dark .o2.on{background:#2f4b8a;border-color:#2f4b8a;color:#fff}
+html.dark .cur{background:#13261f;color:#e9eeff}
+html.dark .edit{background:transparent;color:#cfe0ff;border-color:var(--line)}
+html.dark #bp,html.dark #bn,html.dark .row button:first-child{background:#232c3e!important;color:#cfe0ff!important}
+html.dark .row button:last-child:not(:first-child){background:#2f4b8a!important;color:#fff!important}
+html.dark .pick,html.dark .cp{background:#3a2f17;color:#ffcf7a;border-color:#6b5426}
+html.dark .cp.done{background:var(--confBg);color:var(--conf)}
+html.dark .pa{color:#c8cfdc}
+html.dark .prog{background:#3a1f1f}
+html.dark .tel{background:var(--confBg);color:var(--conf)}
+html.dark .vr em{background:#22304a;color:#9cc1ff}
+html.dark .vr em.hot{background:var(--confBg);color:var(--conf)}
+html.dark .logo{box-shadow:none}
+html.dark #ob{background:#2f4b8a}
+html.dark #om{color:var(--ink)}
+/* ── 관제판 연동 추가분 ── */
+.res.wait{color:#a86400}
+.dif{margin:-4px 0 10px;font-size:12px;color:#a86400;font-weight:700}
+.note{margin:0 0 8px;font-size:12px;color:var(--mute);line-height:1.5}
+#login{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+#login>div{width:100%;max-width:360px;background:#fff;border-radius:24px;padding:24px 20px;box-shadow:0 6px 20px rgba(30,43,71,.08)}
+#login img{width:56px;height:56px;border-radius:14px;display:block;margin:0 auto 10px}
+#login h2{margin:0;text-align:center;font-size:19px;color:var(--navy)}
+#login p{margin:6px 0 16px;text-align:center;font-size:13px;color:var(--mute);line-height:1.5}
+#login label{display:block;font-size:12px;font-weight:700;color:#4b5366;margin:10px 0 4px}
+#login input{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:#f7f8fc;color:var(--ink);outline:none}
+#login input:focus{border-color:var(--navy);background:#fff}
+#login button{width:100%;margin-top:16px;padding:14px 0;border-radius:14px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:16px}
+#lerr{margin-top:10px;min-height:18px;font-size:13px;color:var(--pend);text-align:center;white-space:pre-line}
+html.dark #login>div{background:var(--card)}
+html.dark #login input{background:#111827;border-color:var(--line);color:var(--ink);color-scheme:dark}
+html.dark #login h2{color:#e9eeff}
+html.dark .res.wait,html.dark .dif{color:#ffcf7a}
+</style></head><body>
+<div id="hd">
+  <div class="brandRow">
+    <img class="logo" src="icon-192.png" alt="" onerror="this.style.display='none'">
+    <div class="ttl"><b>용마로지스 쿠팡배차</b><small id="sub">용마 배차관제판 연동</small></div>
+    <button class="ref" onclick="refreshLs()" aria-label="LS 갱신 요청"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  </div>
+  <div class="band"></div>
+</div>
+<div id="nav"><button id="n0" class="on" onclick="go2(0)">🚚 배차</button><button id="n1" onclick="go2(1)">📒 주소록</button><button id="n2" onclick="go2(2)">⚙️ 설정</button></div>
+
+<div id="v0" class="view on">
+  <div class="bar1"><select id="dt"></select><div id="sum" class="sum" style="display:none"></div></div>
+  <div id="tabs"><div class="t on" id="t0" onclick="setTab(0)">미배차<i>-</i></div><div class="t" id="t1" onclick="setTab(1)">확정<i>-</i></div></div>
+  <div id="fbar"><div class="frow"><button class="fbtn" onclick="openF()">🔍 배차 고르기 <span style="opacity:.75;font-size:13px">상차지 · 하차지 · 유형</span></button></div><div id="fsum"></div><div id="clip"></div></div>
+  <div id="st"></div>
+  <div id="main"><div class="msg">불러오는 중…</div></div>
+  <div id="bar"><button id="bp" onclick="go(-1)">◀</button><button id="bs" onclick="sendOne()" disabled>LS 등록</button><button id="bn" onclick="go(1)">▶</button></div>
+</div>
+
+<div id="v1" class="view">
+  <div class="sbox">🔍<input id="q" placeholder="이름·주소 검색" oninput="drawP()"></div>
+  <div class="ph"><span>주소록</span><span>주소</span><span></span></div>
+  <div id="plist"><div class="msg">불러오는 중…</div></div>
+</div>
+
+<div id="v2" class="view"><div class="set">
+  <div class="sc"><h4>🌓 화면 모드</h4><div class="seg" id="sTheme"><button data-v="auto">자동</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div><p>자동은 휴대폰 다크모드 설정을 따라갑니다.</p></div>
+  <div class="sc"><h4>🔠 글자 크기</h4><div class="seg" id="sFs"><button data-v="n">보통</button><button data-v="l">크게</button></div></div>
+  <div class="sc"><h4>👤 관제판 계정</h4><p id="acct">-</p><button class="sbtn" onclick="logout()">로그아웃</button></div>
+  <div class="sc"><h4>↻ 새로고침</h4><button class="sbtn" onclick="load();places=null;vehicles=null;toast('새로 불러왔어요')">화면 다시 불러오기</button></div>
+  <div class="sc"><h4>ℹ️ 앱 정보</h4><p>용마로지스 쿠팡배차 · 화면 v9 (관제판 연동)<br>배차 자료는 용마 배차관제판과 같습니다. 입력한 차량은 관제판 [차량번호] 칸에 저장되고, LS 저장은 관제판의 [LS 등록]·[LS 수정]과 같은 방식으로 사무실 TMS 서버가 처리합니다. LS 수집은 TMS 서버가 5분마다 합니다.</p></div>
+</div></div>
+
+<div id="fp" onclick="if(event.target==this)closeF()"><div>
+  <h3>🔵 상차지</h3><div class="g2" id="fa"></div>
+  <h3>🔴 하차지</h3><div class="g2" id="fb"></div>
+  <h3>배송유형</h3><div class="g2" id="ft"></div>
+  <h3>차량 입력</h3><div class="g2" id="fe"></div>
+  <div class="row"><button style="flex:1;background:#eef0f5;color:var(--navy)" onclick="resetF()">초기화</button><button style="flex:2;background:var(--navy);color:#fff" onclick="closeF()">적용</button></div>
+</div></div>
+<div id="vp" onclick="if(event.target==this)closeV()"><div>
+  <h3>🚛 차량 고르기</h3>
+  <div class="sbox" style="margin:0">🔍<input id="vq" placeholder="차량번호·기사 검색" oninput="drawV()"></div>
+  <div id="vlist"><div class="msg">불러오는 중…</div></div>
+  <div class="row"><button style="flex:1;background:#eef0f5;color:var(--navy)" onclick="closeV()">닫기</button></div>
+</div></div>
+<div id="pp" onclick="if(event.target==this)closePaste()"><div>
+  <h3>📋 카톡 메시지 붙여넣기</h3>
+  <p style="margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.5">아래 칸을 길게 눌러 <b>붙여넣기</b> 하세요. 상차지·날짜·시간으로 배차를 찾아 차량번호·기사·연락처를 넣어 드려요.</p>
+  <textarea id="pta" rows="5" placeholder="예) 울산1(외동) 11/18 23:31&#10;부산95아1719 김형우&#10;010-2471-2703" oninput="ptaIn()" onpaste="setTimeout(ptaIn,30)"></textarea>
+  <div class="row" style="margin-top:10px"><button style="flex:1;background:#eef0f5;color:var(--navy)" onclick="closePaste()">닫기</button><button style="flex:2;background:var(--navy);color:#fff" onclick="ptaIn(true)">찾기</button></div>
+</div></div>
+<div id="login"><div>
+  <img src="icon-192.png" alt="">
+  <h2>관제판 계정으로 로그인</h2>
+  <p>용마 배차관제판과 같은 이메일·비밀번호를 넣어 주세요.<br>한 번 로그인하면 다음부터는 바로 열립니다.</p>
+  <label for="lem">이메일</label><input id="lem" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">
+  <label for="lpw">비밀번호</label><input id="lpw" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')doLogin()">
+  <button id="lbtn" onclick="doLogin()">로그인</button>
+  <div id="lerr"></div>
+</div></div>
+<div id="toast"></div>
+<div id="ov"><div><div class="i" id="oi">⏳</div><div id="om" style="font-weight:800;font-size:17px;margin:8px 0 4px"></div><div id="os" style="color:#666;font-size:13px;white-space:pre-line"></div><button id="ob" style="display:none" onclick="closeOv()">닫기</button></div></div>
+<script>
+/* ================= 용마쿠팡파트너 v9 — 용마 배차관제판(창고 = 수파베이스) 직접 연동 =================
+   읽기  : tms_orders + tms_dispatches (관제판 [오늘 관제판]과 같은 자료, 취소·사라짐·숨김 줄은 뺌)
+   차량  : rpc_update_dispatch  → 관제판 [차량번호]·[기사]·[전화] 칸 (판 번호 version으로 동시 수정 충돌 방지)
+   LS    : rpc_request_ls_save  → 관제판 [LS 등록](register)·[LS 수정](modify)과 같은 요청 → 사무실 TMS 서버가 LS에 저장
+   갱신  : 관제판 [LS 갱신 요청]과 같이 창고를 다시 읽음(LS 수집은 TMS 서버가 5분마다) */
+var SB_URL = "https://emenqyyldwkiudxajitu.supabase.co", SB_KEY = "sb_publishable_-Pkmb95DmAkIeTNi84Dy_Q_8Zz-tsZ1";
+var SHIPPER = "OW001571";
+var ROLE_KO = { admin: "관리자", manager: "준관리자", dispatcher: "배차담당", viewer: "보기 전용" };
+var F0 = function () { return { a: "전체", b: "전체", t: "전체", e: 0 }; };
+var sb = null, ME = { role: null, name: "", email: "" };
+var D = null, tab = 0, F = F0(), data = null, edit = {}, draft = {}, sent = {}, cur = 0, curId = null, busy = false, pl = false, places = null, lastLoad = 0, loading = false;
+var watch = {};   // 지켜보는 LS 저장 요청 {jobId: 1}
+var TYC = { SD2: "#f59e0b", "16시": "#d4a20b", D1: "#3b82f6", D2: "#1e2b47", D3: "#8b5cf6", W2: "#10b981" };
+function $(i) { return document.getElementById(i); }
+function str(v) { return v === null || v === undefined ? "" : String(v); }
+function esc(s) { return str(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function fail(e) { showOv("⚠️", "오류", str((e && (e.text || e.message)) || e), true); }
+function toast(t) { var e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(function () { e.style.display = "none"; }, 1600); }
+function go2(v) { for (var i = 0; i < 3; i++) { $("n" + i).className = v == i ? "on" : ""; $("v" + i).className = "view" + (v == i ? " on" : ""); } if (v == 1 && !places) loadP(); if (v == 2) drawSet(); }
+
+/* ---- 화면 설정(같은 주소라 이 앱이 직접 기억) ---- */
+var PREF = { theme: "auto", fs: "n" };
+(function () {
+  try { var u = new URLSearchParams(location.search); if (/^(auto|light|dark)$/.test(u.get("theme") || "")) PREF.theme = u.get("theme"); if (/^(n|l)$/.test(u.get("fs") || "")) PREF.fs = u.get("fs"); } catch (e) {}
+  try { var sp = JSON.parse(localStorage.getItem("lsPref") || "null"); if (sp && sp.theme) PREF = sp; } catch (e) {}
+})();
+var MQ = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+function applyPref() {
+  var dark = PREF.theme == "dark" || (PREF.theme == "auto" && MQ && MQ.matches);
+  document.documentElement.className = (dark ? "dark" : "") + (PREF.fs == "l" ? " big" : "");
+}
+function setPref(k, v) {
+  PREF[k] = v; applyPref(); drawSet();
+  try { localStorage.setItem("lsPref", JSON.stringify(PREF)); localStorage.setItem("ls_pref", JSON.stringify(PREF)); } catch (e) {}
+}
+function drawSet() {
+  [["sTheme", "theme"], ["sFs", "fs"]].forEach(function (x) { [].forEach.call($(x[0]).querySelectorAll("button"), function (b) { b.className = b.getAttribute("data-v") == PREF[x[1]] ? "on" : ""; b.onclick = function () { setPref(x[1], b.getAttribute("data-v")); }; }); });
+  $("acct").textContent = ME.role ? (ME.name || ME.email) + " · " + (ROLE_KO[ME.role] || ME.role) + (canLs() ? " (LS 등록·수정 가능)" : " (LS 저장은 관리자·준관리자만)") : "-";
+}
+if (MQ && MQ.addEventListener) MQ.addEventListener("change", applyPref);
+applyPref();
+
+/* ---- 날짜(한국 시간) ---- */
+function pad(n) { return ("0" + n).slice(-2); }
+function ymdK(n) { var t = new Date(Date.now() + 9 * 3600e3 + n * 864e5); return t.toISOString().slice(0, 10); }
+function kst(iso) { var t = Date.parse(iso); if (!isFinite(t)) return null; var d = new Date(t + 9 * 3600e3); return { md: (d.getUTCMonth() + 1) + "/" + d.getUTCDate(), hm: pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) }; }
+function mdOf(ymd) { var m = /^\d{4}-(\d{2})-(\d{2})/.exec(ymd); return m ? (+m[1]) + "/" + (+m[2]) : ""; }
+
+/* ---- 관제판 규칙(rules.js와 같은 판정) ---- */
+var CORE_RE = /([가-힣]{2})?(\d{2,3})([가-힣])(\d{4})/, PLATE_FORMAT_RE = /^([가-힣]{2})?\d{2,3}[가-힣]\d{4}$/;
+function parsePlate(s) { var t = str(s).replace(/\s+/g, ""); if (!t) return null; var m = CORE_RE.exec(t); if (!m) return { region: "", core: "", tail: "", valid: false }; return { region: m[1] || "", core: m[2] + m[3] + m[4], tail: m[4], valid: PLATE_FORMAT_RE.test(t) }; }
+function sameCar(a, b) { var pa = parsePlate(a), pb = parsePlate(b); if (!pa || !pb || !pa.core || !pb.core) return null; if (pa.core !== pb.core) return "diff"; if (pa.region && pb.region && pa.region !== pb.region) return "region"; return "same"; }
+function isTemp(p) { var x = parsePlate(p); return !!(x && x.tail === "0000"); }
+function digits(p) { return str(p).replace(/\D/g, ""); }
+function phoneBad(p) { var d = digits(p); if (!d) return false; if (d.indexOf("010") === 0) return d.length !== 11; if (/^01[16789]/.test(d)) return d.length < 10 || d.length > 11; return d.length < 9 || d.length > 11; }
+function phoneOk(p) { return /^01\d-\d{3,4}-\d{4}$/.test(str(p)) && !phoneBad(p); }
+function fmtPhone(p) { var s = str(p).trim(), d = digits(s); if (!d) return ""; if (d.length === 11) return d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7); if (d.length === 10) return d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6); return s; }
+function canLs() { return ME.role === "admin" || ME.role === "manager"; }
+function canWrite() { return ME.role === "admin" || ME.role === "manager" || ME.role === "dispatcher"; }
+
+/* ---- 창고 부르기 ---- */
+var ERR_KO = {
+  VERSION_CONFLICT: "다른 사람이 먼저 이 줄을 바꿨어요. 새로 불러왔으니 다시 확인해 주세요.",
+  LS_SAVE_IN_PROGRESS: "이 줄은 LS 저장 중이라 잠시 잠겨 있어요. 저장이 끝나면 다시 해 주세요.",
+  FORBIDDEN_LS_SAVE: "LS 등록·수정은 관리자·준관리자 계정만 할 수 있어요.",
+  PERMISSION_DENIED: "이 계정에는 권한이 없어요.",
+  AUTH_EXPIRED: "로그인이 만료됐어요. 다시 로그인해 주세요.",
+  NETWORK: "인터넷 연결을 확인해 주세요.",
+  LOCKED_ARCHIVED: "배차완료로 고정된 줄이라 바꿀 수 없어요."
+};
+function errCode(e) {
+  if (!e) return "UNKNOWN";
+  var msg = typeof e === "string" ? e : str(e.message), m = /^([A-Z][A-Z0-9_]{2,})(?::|\s|$)/.exec(msg);
+  if (m) return m[1];
+  if (e.code === "PGRST301" || e.code === "PGRST303" || /JWT expired|invalid jwt/i.test(msg)) return "AUTH_EXPIRED";
+  if (e.code === "42501" || /permission denied/i.test(msg)) return "PERMISSION_DENIED";
+  if (e.name === "TypeError" || /Failed to fetch|NetworkError|fetch failed|Load failed/i.test(msg)) return "NETWORK";
+  return "UNKNOWN";
+}
+function errText(code, msg) { return ERR_KO[code] || ("창고 처리 중 문제가 생겼어요" + (msg ? " (" + str(msg).slice(0, 80) + ")" : "") + "."); }
+function q(p) { return Promise.resolve(p).then(function (res) { if (res && res.error) throw res.error; return res ? res.data : null; }); }
+function fetchAll(make) {
+  var out = [], page = 0, size = 1000;
+  function next() { return q(make().range(page * size, page * size + size - 1)).then(function (d) { d = d || []; out = out.concat(d); if (d.length < size || ++page >= 50) return out; return next(); }); }
+  return next();
+}
+function chunk(a, n) { var o = []; for (var i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; }
+function rpc(fn, args) {
+  return Promise.resolve(sb.rpc(fn, args)).then(function (res) {
+    if (res.error) { var c = errCode(res.error); if (fn === "rpc_request_ls_save" && str(res.error.code) === "42501") c = "FORBIDDEN_LS_SAVE"; return { ok: false, code: c, text: errText(c, res.error.message), error: res.error }; }
+    var d = res.data || {};
+    if (d.ok === false) { var c2 = str(d.code) || "UNKNOWN"; return { ok: false, code: c2, text: errText(c2, d.message || c2), data: d }; }
+    return { ok: true, data: d };
+  }, function (e) { var c = errCode(e); return { ok: false, code: c, text: errText(c, e && e.message), error: e }; });
+}
+
+/* ---- 로그인(관제판 계정) ---- */
+function showLogin(msg) { ME.role = null; $("login").style.display = "flex"; $("lerr").textContent = msg || ""; $("lbtn").disabled = false; $("lbtn").textContent = "로그인"; }
+function loginErr(e) {
+  var code = str(e && (e.code || e.error_code)), msg = str(e && e.message), st = e && e.status;
+  if (code === "invalid_credentials" || /invalid login credentials/i.test(msg)) return "이메일 또는 비밀번호가 맞지 않아요.";
+  if (code === "email_not_confirmed" || /email not confirmed/i.test(msg)) return "아직 확인되지 않은 계정이에요. 관리자에게 문의하세요.";
+  if (st === 429 || /rate limit|too many/i.test(msg)) return "로그인 시도가 너무 많아요. 잠시 뒤 다시 해 주세요.";
+  if (st === 0 || /fetch|network/i.test(msg)) return "창고에 연결하지 못했어요. 인터넷 연결을 확인하세요.";
+  return "로그인하지 못했어요. 잠시 뒤 다시 해 주세요.";
+}
+function doLogin() {
+  var em = $("lem").value.trim(), pw = $("lpw").value;
+  if (!em || !pw) { $("lerr").textContent = "이메일과 비밀번호를 모두 넣어 주세요."; return; }
+  $("lbtn").disabled = true; $("lbtn").textContent = "확인하는 중…"; $("lerr").textContent = "";
+  sb.auth.signInWithPassword({ email: em, password: pw }).then(function (res) {
+    if (res.error || !res.data || !res.data.user) { showLogin(loginErr(res.error)); return; }
+    $("lpw").value = ""; afterLogin(res.data.user);
+  }, function (e) { showLogin(loginErr(e)); });
+}
+function afterLogin(user) {
+  Promise.resolve(sb.rpc("get_my_role")).then(function (res) {
+    var r = res && !res.error ? (Array.isArray(res.data) ? res.data[0] : res.data) : null;
+    if (!ROLE_KO[r]) {
+      if (res && res.error && errCode(res.error) === "NETWORK") { showLogin("창고에 연결하지 못했어요. 인터넷 연결을 확인하세요."); return; }
+      sb.auth.signOut().catch(function () {}); showLogin("관제판에 등록되지 않았거나 사용이 꺼진 계정이에요. 관리자에게 문의하세요."); return;
+    }
+    ME.role = r; ME.email = str(user.email); ME.name = "";
+    $("login").style.display = "none";
+    q(sb.from("tms_user_roles").select("display_name").eq("user_id", user.id).maybeSingle()).then(function (m) { ME.name = str(m && m.display_name); drawSet(); }, function () {});
+    $("sub").textContent = "관제판 연동 · " + (ROLE_KO[r] || r);
+    drawSet(); load();
+  }, function () { showLogin("창고에 연결하지 못했어요. 인터넷 연결을 확인하세요."); });
+}
+function logout() { sb.auth.signOut().catch(function () {}).then(function () { data = null; places = null; vehicles = null; watch = {}; showLogin("로그아웃했어요."); }); }
+
+/* ---- 관제판 자료 → 카드 줄 ---- */
+function mapRow(o, d) {
+  d = d || {};
+  var st = str(o.ls_status) || "대기 중", t = kst(o.in_at), inT = str(o.in_time) || (t ? t.hm : ""), date = str(o.op_date).slice(0, 10);
+  var rp = str(o.route).split(" → "), ls = { plate: str(o.ls_plate), name: str(o.ls_driver_name), phone: str(o.ls_driver_phone) };
+  var conf = st !== "대기 중";
+  return {
+    id: str(o.order_id), date: date, section: str(o.section), route: str(o.route), a: str(o.origin) || rp[0] || "-", b: str(o.dest) || rp[1] || "-",
+    type: str(o.ls_wave), ho: str(o.ls_car_no), time: (t ? t.md : mdOf(date)) + " " + inT, cpt: str(o.cpt_time),
+    key: Date.parse(o.in_at) || Date.parse(date + "T" + (inT || "00:00") + ":00+09:00") || 0,
+    st: st, conf: conf, ret: st === "회차", rev: str(o.section).indexOf("리버스") >= 0,
+    miss: !conf || (st === "확정" && (!ls.plate || isTemp(ls.plate))),   // 미배차 탭: LS 대기 중 + LS 확정이지만 임시 차량(끝 0000)
+    ls: ls, plate: str(d.plate), name: str(d.driver_name), phone: str(d.driver_phone), version: Number(d.version) || 1,
+    locked: !!d.locked, sms: d.safety_sms === true, res: "", resC: ""
+  };
+}
+var ACTIVE = { queued: 1, saving: 1 }, OPEN = { pending: 1, processing: 1 };
+function resOf(x, job) {
+  var m = str(x.msg).replace(/\s*·?\s*막은 쓰기 요청.*$/, "").slice(0, 90), who = job && job.requested_by_name ? " · " + job.requested_by_name : "";
+  switch (x.status) {
+    case "queued": return ["⏳ LS 저장 대기 — 사무실 TMS 서버가 곧 저장해요" + who, "wait"];
+    case "saving": return ["⏳ LS에 저장하는 중" + who, "wait"];
+    case "done": case "modified": return ["✓ LS 저장 완료" + (x.ls_after && x.ls_after.plate ? " · LS " + x.ls_after.plate : "") + who, "ok"];
+    case "failed": return ["⚠ LS 저장 실패 — " + (m || "다시 올려 주세요"), "er"];
+    case "skipped": return ["⚠ LS 저장 안 함 — " + (m || "대상 아님"), "er"];
+    case "unknown": return ["⚠ LS 저장 여부 미확인 — 관제판에서 확인해 주세요" + (m ? " (" + m + ")" : ""), "er"];
+    case "notrun": return ["⚠ 못 함(LS 안 바뀜) — 다시 올려 주세요", "er"];
+  }
+  return ["", ""];
+}
+/* 그날 LS 저장 요청(최근 20건) → 줄마다 가장 최근 결과 */
+function loadJobs(date) {
+  return q(sb.from("tms_ls_save_jobs").select("*").eq("op_date", date).order("id", { ascending: false }).limit(20)).then(function (jobs) {
+    jobs = jobs || []; var jm = {}; jobs.forEach(function (j) { jm[j.id] = j; });
+    if (!jobs.length) return { map: {}, open: [] };
+    return q(sb.from("tms_ls_save_job_rows").select("*").in("job_id", jobs.map(function (j) { return j.id; }))).then(function (rows) {
+      var map = {};
+      (rows || []).forEach(function (x) { var k = str(x.order_id), p = map[k]; if (!p || x.job_id > p.job_id || (x.job_id === p.job_id && x.seq > p.seq)) map[k] = x; });
+      Object.keys(map).forEach(function (k) { map[k] = { row: map[k], job: jm[map[k].job_id] }; });
+      return { map: map, open: jobs.filter(function (j) { return OPEN[j.status]; }).map(function (j) { return j.id; }) };
+    });
+  }).catch(function () { return { map: {}, open: [] }; });   // 결과 표시는 부가 기능 — 못 읽어도 배차는 보인다
+}
+function fetchDay(date) {
+  return fetchAll(function () { return sb.from("tms_orders").select("*").eq("op_date", date).order("order_id", { ascending: true }); }).then(function (orders) {
+    var ids = orders.map(function (o) { return o.order_id; });
+    return Promise.all([
+      Promise.all(chunk(ids, 150).map(function (c) { return q(sb.from("tms_dispatches").select("*").in("order_id", c)); })),
+      loadJobs(date)
+    ]).then(function (res) {
+      var dm = {}, rows = [], jr = res[1];
+      res[0].forEach(function (l) { (l || []).forEach(function (d) { dm[str(d.order_id)] = d; }); });
+      orders.forEach(function (o) {
+        var d = dm[str(o.order_id)];
+        if (o.vanished || o.ls_status === "취소" || (d && d.deleted)) return;   // 관제판처럼 취소·LS에서 사라짐·숨김 줄은 뺌
+        var r = mapRow(o, d), x = jr.map[r.id];
+        if (x) { var t = resOf(x.row, x.job); r.res = t[0]; r.resC = t[1]; }
+        rows.push(r);
+      });
+      rows.sort(function (a, b) { return (a.key - b.key) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+      var c = { all: rows.length, pend: 0, conf: 0 };
+      rows.forEach(function (r) { if (r.miss) c.pend++; else c.conf++; });
+      return { date: date, rows: rows, counts: c, dates: [ymdK(-1), ymdK(0), ymdK(1)], open: jr.open };
+    });
+  });
+}
+function load(silent) {
+  if (!ME.role || loading) return;
+  if (!D) D = ymdK(0);
+  loading = true; var want = D;
+  fetchDay(want).then(function (d) {
+    loading = false; if (want !== D) return load(silent);
+    data = d; lastLoad = Date.now(); render();
+    (d.open || []).forEach(function (id) { watch[id] = 1; });
+    if (Object.keys(watch).length) startPoll();
+  }, function (e) {
+    loading = false; var c = errCode(e);
+    if (c === "AUTH_EXPIRED") { showLogin(errText(c)); return; }
+    if (!silent || !data) $("main").innerHTML = "<div class=msg>" + esc(errText(c, e && e.message)) + "</div>";
+  });
+}
+
+/* ---- 화면 ---- */
+function ends(r) { return { a: r.a, b: r.b }; }
+function cp(r) { var x = (r.a == "울산1(SH)" ? r.b : r.a) || "기타"; return x.replace("울산1(", "").replace(")", ""); }
+function ty(r) { return r.type || "기타"; }
+function val(r) { return r.miss ? (isTemp(r.plate) ? "" : r.plate) : (r.ls.plate || r.plate); }
+function fa(r) { return r.a; }
+function fb(r) { return r.b; }
+function pass(r, skip) { return (skip == "a" || F.a == "전체" || fa(r) == F.a) && (skip == "b" || F.b == "전체" || fb(r) == F.b) && (skip == "t" || F.t == "전체" || ty(r) == F.t) && (skip == "e" || !F.e || !val(r)); }
+function opts(id, rs, key, v, skip) {
+  var cs = {}, h = "", n = 0;
+  rs.forEach(function (r) { if (pass(r, skip)) { var k = key(r); cs[k] = (cs[k] || 0) + 1; n++; } });
+  [["전체", n]].concat(Object.keys(cs).sort().map(function (k) { return [k, cs[k]]; })).forEach(function (o) {
+    h += "<div class='o2 " + (o[0] == v ? "on" : "") + "' data-v='" + esc(o[0]) + "' onclick=\"setF('" + id + "',this.dataset.v)\">" + esc(o[0]) + "<i>" + o[1] + "</i></div>";
+  });
+  $("f" + id).innerHTML = h;
+}
+function tabRows() { return data.rows.filter(function (r) { return tab == 0 ? r.miss : !r.miss; }); }
+function rows() { return tabRows().filter(function (r) { return pass(r); }); }
+function drawF() {
+  var rs = tabRows(); opts("a", rs, fa, F.a, "a"); opts("b", rs, fb, F.b, "b"); opts("t", rs, ty, F.t, "t");
+  var ne = rs.filter(function (r) { return pass(r, "e") && !val(r); }).length;
+  $("fe").innerHTML = "<div class='o2 " + (F.e ? "" : "on") + "' onclick=\"setF('e',0)\">전체</div><div class='o2 " + (F.e ? "on" : "") + "' onclick=\"setF('e',1)\">차량 미입력만<i>" + ne + "</i></div>";
+}
+function setF(k, v) { F[k] = v; cur = 0; curId = null; drawF(); render(); }
+function resetF() { F = F0(); cur = 0; curId = null; drawF(); render(); }
+function openF() { if (data) { drawF(); $("fp").style.display = "flex"; } }
+function closeF() { $("fp").style.display = "none"; }
+function setTab(t) { tab = t; F = F0(); cur = 0; curId = null; render(); }
+function render() {
+  if (!data) return;
+  var d = data, s = $("dt"), h = "", nm = {}; nm[ymdK(-1)] = "어제"; nm[ymdK(0)] = "오늘"; nm[ymdK(1)] = "내일";
+  var ds = (d.dates || []).slice(); if (D && ds.indexOf(D) < 0) ds.push(D); ds.sort();
+  ds.forEach(function (x) { h += "<option value='" + x + "' " + (x == D ? "selected" : "") + ">📅 " + x.slice(5) + (nm[x] ? " " + nm[x] : "") + "</option>"; });
+  s.innerHTML = h; s.onchange = function () { D = s.value; edit = {}; draft = {}; cur = 0; curId = null; places = null; $("main").innerHTML = "<div class=msg>불러오는 중…</div>"; load(); };
+  $("t0").className = "t" + (tab == 0 ? " on" : ""); $("t1").className = "t" + (tab == 1 ? " on" : "");
+  $("t0").innerHTML = "미배차<i>" + d.counts.pend + "</i>"; $("t1").innerHTML = "확정<i>" + d.counts.conf + "</i>";
+  var all = d.counts.all, pct = all ? Math.round(d.counts.conf * 100 / all) : 0;
+  $("sum").style.display = all ? "block" : "none";
+  $("sum").innerHTML = "<div class=sumL><span>전체 <b>" + all + "</b></span><span>배차 <b class=pc>" + d.counts.conf + "·" + pct + "%</b></span><span>미배차 <b class=pe>" + d.counts.pend + "</b></span></div><div class=prog><i style='width:" + pct + "%'></i></div>";
+  var rs = rows(), fs = "";
+  if (F.a != "전체") fs += "<span class=c>상차 " + esc(F.a) + "</span>"; if (F.b != "전체") fs += "<span class=c>하차 " + esc(F.b) + "</span>"; if (F.t != "전체") fs += "<span class=c>" + esc(F.t) + "</span>"; if (F.e) fs += "<span class=c>차량 미입력</span>";
+  $("fsum").innerHTML = fs ? fs + " <span class=c>" + rs.length + "건</span>" : "";
+  if (curId) { var k = rs.findIndex(function (r) { return r.id == curId; }); if (k >= 0) cur = k; }
+  drawCard();
+}
+function btnLabel(r) { if (!canWrite()) return "보기 전용"; if (!canLs()) return "관제판에 저장"; return r.conf ? "LS 수정" : "LS 등록"; }
+function drawCard() {
+  var rs = rows(), n = rs.length;
+  if (!n) { $("main").innerHTML = "<div class=msg>🎉 해당하는 건이 없어요</div>"; $("bs").disabled = true; $("bp").disabled = true; $("bn").disabled = true; curId = null; return; }
+  cur = Math.max(0, Math.min(cur, n - 1)); var r = rs[cur]; curId = r.id;
+  var fixed = r.ret || r.locked, ed = !fixed && (!r.conf || r.miss || edit[r.id]);
+  var t = (r.time || "").trim(), e = ends(r), dr = draft[r.id] || {};
+  var tm = t.split(/\s+/), day = tm.length > 1 ? tm[0] : "", hh = tm.length > 1 ? tm[tm.length - 1] : t;
+  var h = "<div class=pos><b>" + (cur + 1) + "</b> / " + n + "</div><div class='card " + (r.miss ? "" : "cf") + "'><div class=top><span class=tm>" + esc(hh) + "</span>" +
+    (r.type ? "<span class=ty style='background:" + (TYC[r.type] || "#7a8294") + "'>" + esc(r.type) + "</span>" : "") + "<span class=ho>" + esc(r.ho) + "</span>" +
+    (r.rev ? "<span class=badge>↩ 리버스</span>" : "") + (r.ret ? "<span class=badge>회차</span>" : "") + (r.conf && r.miss ? "<span class=badge>임시 차량</span>" : "") +
+    (sent[r.id] ? "<span class='badge sent'>✓ 요청됨</span>" : "") + "</div>" +
+    "<div class=rt><div><span>상차</span>" + esc(e.a) + "</div><div class=to><span>하차</span>" + esc(e.b) + "</div></div><div class=l2>" + esc(day) + " · " + esc(r.section) + " · " + esc(r.id) + (r.cpt ? " · CPT " + esc(r.cpt) : "") + "</div>";
+  if (r.conf) {   // LS에 등록된 지금 값(수정 중에도 보임)
+    var tel = digits(r.ls.phone);
+    h += "<div class=cur>🚛 " + esc(r.ls.plate || "-") + "<br>👤 " + esc(r.ls.name || "-") + (tel ? "<br><a class=tel href='tel:" + tel + "' target='_top'>📞 " + esc(r.ls.phone) + " 전화 걸기</a>" : "") + "</div>";
+  }
+  if (r.conf && r.plate && r.ls.plate && sameCar(r.plate, r.ls.plate) !== "same") h += "<div class=dif>관제판 차량칸: " + esc(r.plate) + " (LS와 다름)</div>";
+  if (fixed) h += "<div class=note>" + (r.ret ? "회차 오더는 차량 변경을 LS에 저장할 수 없어요 (관제판 규칙)." : "배차완료로 고정된 줄이라 바꿀 수 없어요.") + "</div>";
+  else if (!ed) h += "<button class=edit onclick=\"openEdit('" + r.id + "')\">✏️ 차량 수정</button>";
+  else {
+    // 기본값 = 관제판 차량칸(dispatch) 그대로 — 관제판 [LS 수정]도 이 칸을 LS와 비교한다(빈 칸은 빈 칸, LS 값으로 채우지 않음). LS 현재 값은 위 상자에 보인다
+    var base = r.conf && r.miss && isTemp(r.plate) ? { p: "", n: r.name, q: r.phone } : { p: r.plate, n: r.name, q: r.phone };
+    var p = dr.p != null ? dr.p : base.p, nm = dr.n != null ? dr.n : base.n, qq = dr.q != null ? dr.q : base.q;
+    if (r.conf) h += "<div class=note>아래는 관제판 차량칸 값이에요. LS와 다르게 바꿀 칸만 고치세요(빈 칸은 관제판 칸 그대로). 차를 바꾸면 기사·연락처도 꼭 넣어 주세요.</div>";
+    h += "<button class=pick onclick='openV()'>🚛 자주 쓰는 차량에서 고르기</button><div class=f><label class=fi><em>🚛</em><input id=ip placeholder='차량번호 · 탭하면 복사한 정보 자동 입력' value='" + esc(p) + "' oninput=sv() onpaste='pasteIn(event)' onfocus='autoClip()'></label>" +
+      "<label class=fi><em>👤</em><input id=in placeholder='기사 이름' value='" + esc(nm) + "' oninput=sv() onpaste='pasteIn(event)'></label>" +
+      "<label class=fi><em>📞</em><input id=iq type=tel placeholder='연락처' value='" + esc(qq) + "' oninput=\"fm(this);sv()\" onpaste='pasteIn(event)'></label></div>";
+  }
+  if (r.res) h += "<div class='res " + r.resC + "'>" + esc(r.res) + "</div>";
+  $("main").innerHTML = h + "</div>"; $("main").scrollTop = 0;
+  $("bs").disabled = !ed || busy || !canWrite(); $("bs").textContent = btnLabel(r);
+  $("bp").disabled = cur == 0; $("bn").disabled = cur == n - 1;
+}
+function sv() { if (!curId || !$("ip")) return; draft[curId] = { p: $("ip").value, n: $("in").value, q: $("iq").value }; }
+function fm(el) {
+  var v = el.value.replace(/\D/g, "");
+  if (v.length > 3 && v.length <= 7) v = v.slice(0, 3) + "-" + v.slice(3);
+  else if (v.length > 7) v = v.slice(0, 3) + "-" + v.slice(3, v.length - 4) + "-" + v.slice(-4);
+  el.value = v;
+}
+function go(d) { cur += d; drawCard(); }
+function openEdit(id) { edit[id] = true; drawCard(); }
+
+/* ---- 저장: ① 관제판 차량 칸(rpc_update_dispatch) → ② LS 등록·수정 요청(rpc_request_ls_save) ---- */
+function plan(r, plate, name, phone) {
+  if (!r.conf) {   // LS 등록(R43): 세 칸 모두
+    if (!plate) return { err: "차량번호를 넣어 주세요." };
+    if (!(parsePlate(plate) || {}).valid) return { err: "차량번호 형식을 확인해 주세요. (예: 경남81사1740)" };
+    if (!name) return { err: "기사 이름을 넣어 주세요." };
+    if (!phone) return { err: "연락처를 넣어 주세요." };
+    if (!phoneOk(phone)) return { err: "연락처 형식을 확인해 주세요. (예: 010-1234-5678)" };
+    return { kind: "register", disp: { plate: plate, name: name, phone: phone }, send: { plate: plate, driver: name, phone: phone } };
+  }
+  // LS 수정(R44): 관제판 sendOf와 같은 규칙 — 관제판 칸 값(빈 입력 = 관제판 칸 그대로)을 LS와 비교 · 차를 바꾸면 기사·연락처 필수
+  plate = plate || r.plate; name = name || r.name; phone = phone || r.phone;
+  if (plate && !(parsePlate(plate) || {}).valid) return { err: "차량번호 형식을 확인해 주세요. (예: 경남81사1740)" };
+  if (phone && !phoneOk(phone)) return { err: "연락처 형식을 확인해 주세요. (예: 010-1234-5678)" };
+  var ls = r.ls, plateCh = !!(plate && plate !== ls.plate), carCh = plateCh && sameCar(plate, ls.plate) !== "same";
+  var nameCh = !!(name && name !== ls.name), phoneCh = !!(phone && phone !== ls.phone);
+  if (!plateCh && !nameCh && !phoneCh) return { err: "LS와 바뀐 칸이 없어요." };
+  if (carCh && (!name || !phone)) return { err: "차를 바꾸면 기사 이름과 연락처를 둘 다 넣어야 해요." };
+  return {
+    kind: "modify",
+    disp: { plate: plate, name: name, phone: phone },   // 빈 입력은 위에서 관제판 칸 값으로 채움(지우지 않음)
+    send: { plate: plateCh ? plate : "", driver: carCh ? name : (nameCh ? name : ""), phone: carCh ? phone : (phoneCh ? phone : "") }
+  };
+}
+function sendOne() {
+  var r = rows()[cur]; if (!r || !$("ip") || busy) return;
+  if (!canWrite()) { showOv("🔒", "보기 전용 계정", "이 계정은 배차를 바꿀 수 없어요.", true); return; }
+  if (r.ret || r.locked) return;
+  var plate = $("ip").value.replace(/\s/g, ""), name = $("in").value.trim(), phone = fmtPhone($("iq").value);
+  var p = plan(r, plate, name, phone);
+  if (p.err) { showOv("⚠️", "올릴 수 없어요", p.err, true); return; }
+  busy = true; $("bs").disabled = true; $("bs").textContent = "저장 중…";
+  var patch = {};   // 바뀐 칸만 관제판에 저장
+  if (p.disp.plate !== r.plate) { patch.plate = p.disp.plate; patch.plate_src = "직접"; }
+  if (p.disp.name !== r.name) patch.driver_name = p.disp.name;
+  if (p.disp.phone !== r.phone) patch.driver_phone = p.disp.phone;
+  var step1 = Object.keys(patch).length
+    ? rpc("rpc_update_dispatch", { p_order_id: r.id, p_expected_version: r.version, p_patch: patch })
+    : Promise.resolve({ ok: true, data: { version: r.version } });
+  step1.then(function (x) {
+    if (!x.ok) {
+      busy = false;
+      if (x.code === "VERSION_CONFLICT") { load(); showOv("⚠️", "먼저 바뀐 줄이에요", x.text + (x.data && x.data.updated_by_name ? "\n(바꾼 사람: " + x.data.updated_by_name + ")" : ""), true); return; }
+      if (x.code === "AUTH_EXPIRED") { showLogin(x.text); return; }
+      drawCard(); showOv("⚠️", "관제판에 저장하지 못했어요", x.text, true); return;
+    }
+    var ver = Number(x.data.version) || r.version;
+    r.plate = p.disp.plate; r.name = p.disp.name; r.phone = p.disp.phone; r.version = ver;
+    if (!canLs()) { done(r, "✓ 관제판 차량칸에 저장했어요 — LS 등록·수정은 관리자·준관리자가 관제판에서 해요", "ok", "관제판에 저장했어요 👍"); return; }
+    return rpc("rpc_request_ls_save", { p_op_date: r.date, p_kind: p.kind, p_rows: [{ order_id: r.id, expected_version: ver, plate: p.send.plate, driver: p.send.driver, phone: p.send.phone, sms: r.sms }] }).then(function (y) {
+      if (!y.ok) {
+        if (y.code === "FORBIDDEN_LS_SAVE") { done(r, "✓ 관제판 차량칸에 저장 — LS 저장은 관리자·준관리자만 할 수 있어요", "ok", "관제판에 저장했어요"); return; }
+        busy = false; r.res = "⚠ 관제판에는 저장됨 · LS 요청 실패 — " + y.text; r.resC = "er"; drawCard();
+        showOv("⚠️", "LS 요청을 못 보냈어요", "관제판 차량칸에는 저장했어요.\n" + y.text, true); return;
+      }
+      var d = y.data || {}, jid = d.job_id !== undefined ? d.job_id : (d.job && d.job.id), row = (d.rows || [])[0] || { status: "queued" };
+      var t = resOf(row, null);
+      if (jid !== undefined && jid !== null && ACTIVE[row.status]) { watch[jid] = 1; startPoll(); }
+      done(r, t[0] || "⏳ LS 저장 대기", t[1] || "wait", row.status === "skipped" ? "LS 저장 대상이 아니에요" : (p.kind === "modify" ? "LS 수정 요청했어요 👍" : "LS 등록 요청했어요 👍"));
+    });
+  }).catch(function (e) { busy = false; drawCard(); fail(e); });
+}
+function done(r, res, cls, msg) {
+  busy = false; sent[r.id] = 1; delete draft[r.id]; delete edit[r.id];
+  r.res = res; r.resC = cls; toast(msg);
+  if (cur < rows().length - 1) cur++; curId = null; drawCard();
+}
+function st(t, c) { var e = $("st"); e.style.display = t ? "block" : "none"; e.className = c || ""; e.textContent = t; }
+/* LS 저장 진행 지켜보기(3초마다 창고의 요청 줄을 읽음) — 끝나면 자료를 다시 읽어 LS 확정을 반영 */
+function startPoll() {
+  if (pl) return; pl = true; var t0 = Date.now();
+  (function tk() {
+    var ids = Object.keys(watch).map(Number);
+    if (!ids.length || !ME.role) { pl = false; return; }
+    Promise.all([
+      q(sb.from("tms_ls_save_jobs").select("*").in("id", ids)),
+      q(sb.from("tms_ls_save_job_rows").select("*").in("job_id", ids))
+    ]).then(function (res) {
+      var jobs = res[0] || [], jr = res[1] || [], jm = {}, cnt = { act: 0, ok: 0, bad: 0 }, waitPc = false;
+      jobs.forEach(function (j) { jm[j.id] = j; if (!OPEN[j.status]) delete watch[j.id]; if (j.status === "pending") waitPc = true; });
+      jr.forEach(function (x) {
+        if (ACTIVE[x.status]) cnt.act++; else if (x.status === "done" || x.status === "modified") cnt.ok++; else cnt.bad++;
+        var r = data && data.date === str(jm[x.job_id] && jm[x.job_id].op_date).slice(0, 10) ? data.rows.find(function (z) { return z.id === str(x.order_id); }) : null;
+        if (r) { var t = resOf(x, jm[x.job_id]); r.res = t[0]; r.resC = t[1]; }
+      });
+      if (!$("ip")) drawCard();   // 입력 중이면 카드를 다시 그리지 않음(입력이 지워지지 않게)
+      if (!Object.keys(watch).length) {
+        pl = false; st(cnt.bad ? "⚠️ LS 저장 끝 — 성공 " + cnt.ok + " · 확인 필요 " + cnt.bad : "✅ LS 저장 끝 — 성공 " + cnt.ok + "건", cnt.bad ? "er" : "ok");
+        setTimeout(function () { st("", ""); }, 8000); load(true); return;
+      }
+      st("⏳ " + (waitPc ? "사무실 TMS 서버가 LS 저장 차례를 기다리는 중" : "LS에 저장하는 중") + " · 남은 " + cnt.act + "건 · " + Math.round((Date.now() - t0) / 1000) + "초", "");
+      if (Date.now() - t0 > 20 * 60000) { pl = false; st("⚠️ LS 저장이 오래 걸려요 — 사무실 TMS 서버가 켜져 있는지 확인해 주세요", "er"); return; }
+      setTimeout(tk, 3000);
+    }, function () { setTimeout(tk, 6000); });
+  })();
+}
+/* [LS 갱신 요청] — 관제판과 같이 창고를 다시 읽음 + 마지막 LS 수집 시각 표시 */
+function refreshLs() {
+  if (!ME.role) return;
+  go2(0); st("⏳ 관제판에서 다시 읽는 중", "");
+  load(true);
+  q(sb.from("tms_collect_runs").select("status,started_at,finished_at").order("started_at", { ascending: false }).limit(1)).then(function (l) {
+    var run = (l || [])[0], t = run ? Date.parse(run.finished_at || run.started_at) : NaN;
+    if (!isFinite(t)) { st("✅ 다시 읽었어요", "ok"); }
+    else {
+      var k = kst(new Date(t).toISOString()), min = Math.max(0, Math.round((Date.now() - t) / 60000)), old = min > 15;
+      st((old ? "⚠️ " : "✅ ") + "마지막 LS 수집 " + k.hm + " (" + min + "분 전) · TMS 서버가 5분마다 수집" + (old ? " — 서버가 꺼졌는지 확인해 주세요" : ""), old ? "er" : "ok");
+    }
+    setTimeout(function () { if (!pl) st("", ""); }, 7000);
+  }, function () { st("", ""); });
+}
+/* 주소록: 그날 배차의 상차지·하차지 → 관제판 상하차지 기준정보 주소 */
+function loadP() {
+  if (!data) { $("plist").innerHTML = "<div class=msg>배차를 먼저 불러와 주세요</div>"; return; }
+  var names = {}; data.rows.forEach(function (r) { [r.a, r.b].forEach(function (n) { if (n && n != "-") names[n] = 1; }); });
+  var list = Object.keys(names).slice(0, 200);
+  if (!list.length) { places = []; drawP(); return; }
+  rpc("rpc_lookup_route_addresses", { p_place_names: list, p_shipper_code: SHIPPER }).then(function (x) {
+    if (!x.ok) { $("plist").innerHTML = "<div class=msg>" + esc(x.text) + "</div>"; return; }
+    var seen = {};
+    places = (x.data.items || []).filter(function (it) { return it.matched && str(it.address).trim(); }).map(function (it) {
+      return { name: str(it.input_name), address: str(it.address), type: str(it.region), memo: str(it.standard_name) && it.standard_name !== it.input_name ? str(it.standard_name) : "" };
+    }).filter(function (p) { if (seen[p.name]) return false; seen[p.name] = 1; return true; })
+      .sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+    drawP();
+  });
+}
+function drawP() {
+  if (!places) return;
+  var qv = ($("q").value || "").trim(), h = "";
+  places.forEach(function (p, i) {
+    if (qv && (p.name + " " + p.address + " " + (p.memo || "")).indexOf(qv) < 0) return;
+    h += "<div class=pr><div class=pn>" + esc(p.name) + (p.type ? "<br><small>" + esc(p.type) + "</small>" : "") + "</div><div class=pa>" + esc(p.address) + (p.memo ? "<em>" + esc(p.memo) + "</em>" : "") + "</div><button class=cp onclick='copyP(" + i + ",this)'>복사</button></div>";
+  });
+  $("plist").innerHTML = h || "<div class=msg>" + (places.length ? "검색 결과가 없어요" : "이 날짜 상하차지 중 주소가 등록된 곳이 없어요.<br>주소는 관제판 상하차지 기준정보에서 넣습니다.") + "</div>";
+}
+function copyP(i, btn) {
+  var t = places[i].name + " : " + places[i].address, ok = false;
+  var ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.focus(); ta.select(); try { ta.setSelectionRange(0, 99999); ok = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  function fin() { btn.textContent = "완료"; btn.className = "cp done"; toast("주소를 복사했어요 📋"); setTimeout(function () { btn.textContent = "복사"; btn.className = "cp"; }, 1500); }
+  if (ok) return fin();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(fin, function () { toast("주소를 길게 눌러 복사해 주세요"); });
+  else toast("주소를 길게 눌러 복사해 주세요");
+}
+/* 카톡 붙여넣기: "울산1(외동) 11/18 23:31 / 부산95아1719 김형우 / 010-2471-2703" → 배차 찾아 3칸 채우기 */
+var CLIP = null;
+function openPaste() { $("pp").style.display = "flex"; $("pta").value = ""; setTimeout(function () { $("pta").focus(); }, 60); }
+function closePaste() { $("pp").style.display = "none"; }
+function ptaIn(force) { var t = $("pta").value; if (parseClip(t).ok) { closePaste(); useClip(t); } else if (force) toast("차량번호나 연락처를 찾지 못했어요"); }
+function parseClip(t) {
+  var s = String(t || "").replace(/\r/g, ""), c = { ok: false, camp: "", md: "", hm: "", plate: "", name: "", phone: "" };
+  var dm = s.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s+(\d{1,2})\s*:\s*(\d{2})/);
+  if (dm) { c.md = (+dm[1]) + "/" + (+dm[2]); c.hm = ("0" + dm[3]).slice(-2) + ":" + dm[4]; c.camp = s.slice(0, dm.index).replace(/\s+/g, " ").trim().split("\n").pop().trim(); }
+  var pm = s.match(/([가-힣]{2}\s?\d{2,3}\s?[가-힣]\s?\d{4}|\d{2,3}\s?[가-힣]\s?\d{4})/);
+  if (pm) { c.plate = pm[1].replace(/\s/g, ""); var nm = s.slice(pm.index + pm[0].length).match(/^[\s:·,\/-]*([가-힣]{2,4})(?![가-힣])/); if (nm) c.name = nm[1]; }
+  var ph = s.match(/(01\d)[-.\s]?(\d{3,4})[-.\s]?(\d{4})/);
+  if (ph) c.phone = ph[1] + "-" + ph[2] + "-" + ph[3];
+  if (!c.name && ph) { var bn = s.slice(0, ph.index).match(/([가-힣]{2,4})\s*$/); if (bn && bn[1] !== c.camp) c.name = bn[1]; }
+  c.ok = !!(c.plate || c.phone);
+  return c;
+}
+function rowMD(r) { var m = String(r.time || "").match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/); return m ? { md: (+m[1]) + "/" + (+m[2]), min: (+m[3]) * 60 + (+m[4]) } : null; }
+function findIn(rowsAll, c) {
+  if (!c.md) return null;
+  var want = (+c.hm.slice(0, 2)) * 60 + (+c.hm.slice(3));
+  var toks = c.camp.split(/[\s→>~\-]+/).filter(function (x) { return x.length >= 2; });
+  var score = function (r) { var rt = (r.a + r.b + r.route).replace(/\s/g, ""); return toks.filter(function (k) { return rt.indexOf(k) >= 0; }).length; };
+  var cands = rowsAll.filter(function (r) { var t = rowMD(r); if (!t || t.md !== c.md || Math.abs(t.min - want) > 10) return false; return !toks.length || score(r) > 0; });
+  cands.sort(function (a, b) { var ta = rowMD(a), tb = rowMD(b); return (score(b) - score(a)) || (Math.abs(ta.min - want) - Math.abs(tb.min - want)) || ((a.miss ? 0 : 1) - (b.miss ? 0 : 1)) || ((a.plate ? 1 : 0) - (b.plate ? 1 : 0)); });
+  var full = cands.filter(function (r) { return score(r) === toks.length; });
+  if (full.length) return { row: full[0], n: full.length };
+  return cands.length ? { row: cands[0], n: cands.length, partial: true } : null;
+}
+function useClip(t) {
+  var c = parseClip(t); CLIP = c;
+  var hit = data ? findIn(data.rows, c) : null;
+  if (hit && !hit.partial) return applyClip(hit, c);
+  var others = (data && data.dates || []).filter(function (x) { return x != D; }), part = hit ? { hit: hit, d: null } : null;
+  (function next() {   // 다른 날짜(어제·오늘·내일)에서도 찾아봄
+    if (!others.length) {
+      if (part) { if (part.d) { data = part.d; D = part.d.date; } return applyClip(part.hit, c); }
+      showClip(c, "같은 시간·장소 배차를 못 찾았어요 — 카드를 고른 뒤 넣기"); return;
+    }
+    var d = others.shift();
+    fetchDay(d).then(function (d2) {
+      var h = findIn(d2.rows, c);
+      if (h && !h.partial) { data = d2; D = d2.date; applyClip(h, c); return; }
+      if (h && !part) part = { hit: h, d: d2 };
+      next();
+    }, next);
+  })();
+}
+function applyClip(hit, c) {
+  var r = hit.row; tab = r.miss ? 0 : 1; F = F0(); curId = r.id; if (r.conf) edit[r.id] = true;
+  draft[r.id] = { p: c.plate || "", n: c.name || "", q: c.phone || "" };
+  go2(0); render();
+  showClip(c, "");
+  toast(hit.partial ? "⚠ 장소가 일부만 맞아요 — 노선을 꼭 확인하세요" : (c.md + " " + c.hm + " 찾았어요 ✅" + (hit.n > 1 ? " (같은 시간 " + hit.n + "건)" : "")));
+}
+function showClip(c, msg) {
+  $("clip").innerHTML = "<span>📋 " + esc(msg || [c.plate, c.name, c.phone].filter(Boolean).join(" · ")) + "</span>" + (msg ? "<button onclick='fillClip()'>지금 카드에 넣기</button>" : "") + "<button class=x onclick='clearClip()'>✕</button>";
+}
+function fillFields(c) {
+  if (!$("ip")) return false;
+  if (c.plate) $("ip").value = c.plate;
+  if (c.name) $("in").value = c.name;
+  if (c.phone) $("iq").value = c.phone;
+  sv(); toast("복사한 정보를 넣었어요 ✅ 확인 후 올리기");
+  return true;
+}
+function pasteIn(e) {
+  var t = (e.clipboardData || window.clipboardData || { getData: function () { return ""; } }).getData("text");
+  var c = parseClip(t), n = (c.plate ? 1 : 0) + (c.name ? 1 : 0) + (c.phone ? 1 : 0);
+  if (n >= 2) { e.preventDefault(); fillFields(c); }
+}
+var clipTried = {};
+function autoClip() {
+  if (!curId || clipTried[curId] || $("ip").value || $("in").value || $("iq").value) return;
+  clipTried[curId] = 1;
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) {
+      var c = parseClip(t);
+      if (c.plate && (c.name || c.phone) && !$("ip").value && !$("in").value && !$("iq").value) { fillFields(c); $("ip").blur(); }
+    }, function () {});
+  } catch (e) {}
+}
+function fillClip() { if (!CLIP || !curId) return; var r = rows()[cur]; if (r && r.conf) edit[r.id] = true; draft[curId] = { p: CLIP.plate || "", n: CLIP.name || "", q: CLIP.phone || "" }; drawCard(); showClip(CLIP, ""); toast("넣었어요 ✅ 확인 후 올리기"); }
+function clearClip() { CLIP = null; $("clip").innerHTML = ""; }
+/* 차량 고르기: 최근 7일 LS 확정 차량 + 관제판 차량 기억(tms_vehicle_memory) — 이 캠프에 다녀간 차량 먼저, 많이 쓴 순 */
+var vehicles = null;
+function openV() {
+  $("vp").style.display = "flex"; $("vq").value = "";
+  if (vehicles) { drawV(); return; }
+  $("vlist").innerHTML = "<div class=msg>불러오는 중…</div>";
+  Promise.all([
+    fetchAll(function () { return sb.from("tms_orders").select("op_date,origin,dest,route,ls_plate,ls_driver_name,ls_driver_phone").gte("op_date", ymdK(-7)).lte("op_date", ymdK(1)).eq("ls_status", "확정").order("op_date", { ascending: true }).order("order_id", { ascending: true }); }),
+    fetchAll(function () { return sb.from("tms_vehicle_memory").select("plate,driver_name,driver_phone").eq("active", true).order("plate", { ascending: true }); }).catch(function () { return []; })
+  ]).then(function (res) {
+    var map = {};
+    res[1].forEach(function (m) { var p = str(m.plate).replace(/\s/g, ""); if (!p || isTemp(p) || !str(m.driver_name).trim()) return; map[p] = { plate: p, name: str(m.driver_name).trim(), phone: fmtPhone(m.driver_phone), n: 0, camps: [] }; });
+    res[0].forEach(function (o) {
+      var p = str(o.ls_plate).replace(/\s/g, ""), nm = str(o.ls_driver_name).trim(), ph = fmtPhone(o.ls_driver_phone);
+      if (!p || !nm || isTemp(p) || !(parsePlate(p) || {}).valid || digits(ph) === "01012341234") return;
+      var v = map[p] || (map[p] = { plate: p, name: nm, phone: ph, n: 0, camps: [] });
+      v.name = nm; v.phone = ph || v.phone; v.n++;
+      var camp = cp({ a: str(o.origin), b: str(o.dest) });
+      if (camp && v.camps.indexOf(camp) < 0) v.camps.push(camp);
+    });
+    vehicles = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.n - a.n; });
+    drawV();
+  }, function (e) { $("vlist").innerHTML = "<div class=msg>" + esc(errText(errCode(e), e && e.message)) + "</div>"; });
+}
+function closeV() { $("vp").style.display = "none"; }
+function drawV() {
+  if (!vehicles) return;
+  var r = rows()[cur], camp = r ? cp(r) : "", qv = ($("vq").value || "").trim(), h = "";
+  var list = vehicles.map(function (v, i) { return { v: v, i: i, here: camp && v.camps.indexOf(camp) >= 0 }; })
+    .filter(function (x) { return !qv || (x.v.plate + " " + x.v.name + " " + x.v.phone).indexOf(qv) >= 0; })
+    .sort(function (a, b) { return (b.here - a.here) || (b.v.n - a.v.n); });
+  list.slice(0, 80).forEach(function (x) {
+    h += "<div class=vr onclick='pickV(" + x.i + ")'><div><b>" + esc(x.v.plate) + "</b><span>" + esc(x.v.name) + " · " + esc(x.v.phone) + "</span></div>" + (x.here ? "<em class=hot>" + esc(camp) + "</em>" : "<em>" + x.v.n + "회</em>") + "</div>";
+  });
+  $("vlist").innerHTML = h || "<div class=msg>" + (vehicles.length ? "검색 결과가 없어요" : "최근 7일 LS 확정 차량이 없어요") + "</div>";
+}
+function pickV(i) { var v = vehicles[i]; if (!curId) return; draft[curId] = { p: v.plate, n: v.name, q: v.phone }; closeV(); drawCard(); toast(v.plate + " 넣었어요 ✅"); }
+function showOv(i, m, s, btn) { $("ov").style.display = "flex"; $("oi").textContent = i; $("om").textContent = m; $("os").textContent = s; $("ob").style.display = btn ? "inline-block" : "none"; }
+function closeOv() { $("ov").style.display = "none"; }
+(function () { var x0 = null, m = $("main");
+  m.addEventListener("touchstart", function (e) { x0 = e.target.tagName == "INPUT" ? null : e.touches[0].clientX; }, { passive: true });
+  m.addEventListener("touchend", function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 70) go(dx < 0 ? 1 : -1); x0 = null; }, { passive: true });
+})();
+/* 자동 새로 읽기: 화면을 보고 있고 입력 중이 아닐 때 2분마다 · 앱으로 돌아오면 1분 지난 경우 */
+function typing() { var a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")); }
+setInterval(function () { if (document.visibilityState === "visible" && ME.role && !busy && !typing()) load(true); }, 120000);
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && ME.role && !busy && Date.now() - lastLoad > 60000 && !typing()) load(true); });
+/* 시작 */
+(function boot() {
+  if (!window.supabase || !window.supabase.createClient) { $("main").innerHTML = "<div class=msg>화면 부품을 불러오지 못했어요.<br>인터넷 연결을 확인하고 앱을 다시 열어 주세요.</div>"; return; }
+  sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "ycp-auth" } });
+  sb.auth.onAuthStateChange(function (ev) { if (ev === "SIGNED_OUT" && ME.role) showLogin("로그인이 끝났어요. 다시 로그인해 주세요."); });
+  sb.auth.getSession().then(function (res) {
+    var s = res && res.data ? res.data.session : null;
+    if (!s) { showLogin(""); return; }
+    afterLogin(s.user);
+  }, function () { showLogin(""); });
+})();
+</script></body></html>

@@ -294,8 +294,8 @@
 <div id="frameHost"></div>
 
 <script>
-// ▼ 앱스크립트 웹앱 주소 (새로 배포해서 주소가 바뀌면 여기만 수정)
-var BASE = 'https://script.google.com/macros/s/AKfycbxT5ngZRZh8YWWay1WQVJPk3wNo3daRrWiyTUL_UPuh2ZC5A24U1r72PtLcy7elplS9GA/exec';
+// ▼ 배차 화면 (2026-12-01부터 구글시트·앱스크립트 대신 용마 배차관제판 창고와 직접 연동 — 같은 주소의 app.html, 로그인은 관제판 계정)
+var BASE = 'app.html';
 var KEY = 'ls_query';
 var MODE_KEY = 'ls_mode';
 // 앱 화면 설정(화면 모드·글자 크기): 배차 화면이 알려 주면 여기서 기억했다가 다음에 열 때 주소에 붙여 보냄
@@ -305,7 +305,7 @@ function prefQuery() {
     var p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'), q = '';
     if (/^(auto|light|dark)$/.test(p.theme || '')) q += '&theme=' + p.theme;
     if (p.fs === 'l' || p.fs === 'n') q += '&fs=' + p.fs;
-    return q;
+    return q ? '?' + q.slice(1) : '';
   } catch (e) { return ''; }
 }
 window.addEventListener('message', function (e) {
@@ -362,7 +362,7 @@ var canFrame = typeof HTMLIFrameElement !== 'undefined' && 'credentialless' in H
 function goDirect(query) {
   document.getElementById('splash').classList.remove('hide');
   var wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - startedAt));
-  setTimeout(function () { location.replace(BASE + '?' + query + prefQuery()); }, wait);
+  setTimeout(function () { location.replace(BASE + prefQuery()); }, wait);
 }
 
 // 설치된 앱 안에서 주소창 없이 배차 화면 열기
@@ -386,8 +386,8 @@ function openInFrame(query) {
   document.getElementById('frameHost').appendChild(f);
 }
 
+// app.html은 같은 주소라 주소창 없이 열리고 로그인도 기억되므로 iframe 없이 바로 넘어간다
 function openApp(query) {
-  if (isApp && canFrame && load(MODE_KEY) !== 'direct') return openInFrame(query);
   goDirect(query);
 }
 
@@ -476,14 +476,9 @@ function showSetup() {
     history.replaceState(null, '', location.pathname);
   }
 
-  var saved = load(KEY);
-  if (!saved) return showSetup();
-
-  // 저장된 토큰을 먼저 확인하고, 틀렸으면 다시 입력받기
-  checkToken(saved).then(function (res) {
-    if (res === 'bad') return askAgain();
-    next(saved);
-  });
+  // 접속 링크(토큰)는 더 이상 쓰지 않는다 — 로그인은 배차 화면(app.html)에서 관제판 계정으로
+  clear(KEY);
+  next('');
 })();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
