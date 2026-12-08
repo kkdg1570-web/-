@@ -548,7 +548,8 @@ function load(silent) {
   loading = true; var want = D;
   fetchDay(want).then(function (d) {
     loading = false; if (want !== D) return load(silent);
-    data = d; lastLoad = Date.now(); render();
+    var first = !data; data = d; lastLoad = Date.now(); render();
+    if (first) enterClipSoon();   // 앱을 새로 열었을 때 클립보드 배차 문구 확인
     (d.open || []).forEach(function (id) { watch[id] = 1; });
     if (Object.keys(watch).length) startPoll();
   }, function (e) {
@@ -661,9 +662,9 @@ function drawCard() {
     var p = dr.p != null ? dr.p : base.p, nm = dr.n != null ? dr.n : base.n, qq = dr.q != null ? dr.q : base.q;
     if (r.conf) h += "<div class=note>아래는 관제판 차량칸 값이에요. LS와 다르게 바꿀 칸만 고치세요(빈 칸은 관제판 칸 그대로). 차를 바꾸면 기사·연락처도 꼭 넣어 주세요.</div>";
     else if (r.lsHas) h += "<div class=note>LS에 이미 차량" + (r.ls.plate ? "(" + esc(r.ls.plate) + ")" : "") + "이 들어가 있어요. 제대로 된 차량·기사·연락처를 넣고 [LS 수정]을 누르세요.</div>";
-    h += "<button class=pick onclick='openV()'>🚛 자주 쓰는 차량에서 고르기</button><div class=f><label class=fi><em>🚛</em><input id=ip placeholder='차량번호 · 탭하면 복사한 정보 자동 입력' value='" + esc(p) + "' oninput=sv() onpaste='pasteIn(event)' onfocus='autoClip()'></label>" +
-      "<label class=fi><em>👤</em><input id=in placeholder='기사 이름' value='" + esc(nm) + "' oninput=sv() onpaste='pasteIn(event)'></label>" +
-      "<label class=fi><em>📞</em><input id=iq type=tel placeholder='연락처' value='" + esc(qq) + "' oninput=\"fm(this);sv()\" onpaste='pasteIn(event)'></label></div>";
+    h += "<button class=pick onclick='openV()'>🚛 자주 쓰는 차량에서 고르기</button><div class=f><label class=fi><em>🚛</em><input id=ip autocomplete=off placeholder='차량번호 · 탭하면 복사한 정보 자동 입력' value='" + esc(p) + "' oninput=sv() onpaste='pasteIn(event)' onfocus='autoClip()'></label>" +
+      "<label class=fi><em>👤</em><input id=in autocomplete=off placeholder='기사 이름' value='" + esc(nm) + "' oninput=sv() onpaste='pasteIn(event)'></label>" +
+      "<label class=fi><em>📞</em><input id=iq type=tel autocomplete=off placeholder='연락처' value='" + esc(qq) + "' oninput=\"fm(this);sv()\" onpaste='pasteIn(event)'></label></div>";
   }
   if (r.res) h += "<div class='res " + r.resC + "'>" + esc(r.res) + "</div>";
   $("main").innerHTML = h + "</div>"; $("main").scrollTop = 0;
@@ -855,18 +856,24 @@ function findIn(rowsAll, c) {
   if (full.length) return { row: full[0], n: full.length };
   return cands.length ? { row: cands[0], n: cands.length, partial: true } : null;
 }
-function useClip(t) {
-  var c = parseClip(t); CLIP = c;
+// ok: 자동 진입(enterClip)일 때만 넘김 — 그사이 날짜·카드·입력이 바뀌었거나 저장 중이면 아무것도 안 바꿈. 자동일 땐 장소가 일부만 맞는 건 열지 않음
+function useClip(t, ok) {
+  var c = parseClip(t);
+  if (ok && !ok()) return;
+  CLIP = c;
   var hit = data ? findIn(data.rows, c) : null;
   if (hit && !hit.partial) return applyClip(hit, c);
   var others = (data && data.dates || []).filter(function (x) { return x != D; }), part = hit ? { hit: hit, d: null } : null;
   (function next() {   // 다른 날짜(어제·오늘·내일)에서도 찾아봄
+    if (ok && !ok()) return;
     if (!others.length) {
+      if (part && ok) { showClip(c, "장소가 일부만 맞아 자동으로 열지 않았어요 — 카드를 고른 뒤 넣기"); return; }
       if (part) { if (part.d) { data = part.d; D = part.d.date; } return applyClip(part.hit, c); }
       showClip(c, "같은 시간·장소 배차를 못 찾았어요 — 카드를 고른 뒤 넣기"); return;
     }
     var d = others.shift();
     fetchDay(d).then(function (d2) {
+      if (ok && !ok()) return;
       var h = findIn(d2.rows, c);
       if (h && !h.partial) { data = d2; D = d2.date; applyClip(h, c); return; }
       if (h && !part) part = { hit: h, d: d2 };
@@ -897,14 +904,19 @@ function pasteIn(e) {
   var c = parseClip(t), n = (c.plate ? 1 : 0) + (c.name ? 1 : 0) + (c.phone ? 1 : 0);
   if (n >= 2) { e.preventDefault(); fillFields(c); }
 }
+// 차량번호 칸이 비었고, 기사·연락처가 비었거나 카드 기본값(관제판 칸 값, 예: 임시 '김쿠팡·010-0000-0000')일 때만 클립보드로 채움 — 손으로 고친 값은 덮지 않음.
+// 같은 카드에 같은 복사 내용은 한 번만 넣음 — 넣은 뒤 지운 칸을 다시 채우지 않게. 새로 복사하면 다시 넣음
 var clipTried = {};
 function autoClip() {
-  if (!curId || clipTried[curId] || $("ip").value || $("in").value || $("iq").value) return;
-  clipTried[curId] = 1;
+  if (!curId || $("ip").value) return;
+  var id = curId, r = rows()[cur], n0 = $("in").value, q0 = $("iq").value;
+  if (!r || r.id !== id || (n0 && n0 !== r.name) || (q0 && q0 !== r.phone)) return;
   try {
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) {
-      var c = parseClip(t);
-      if (c.plate && (c.name || c.phone) && !$("ip").value && !$("in").value && !$("iq").value) { fillFields(c); $("ip").blur(); }
+      var c = parseClip(t), k = id + "|" + c.plate + "|" + c.name + "|" + c.phone;
+      if (!c.plate || !(c.name || c.phone) || clipTried[k] || curId !== id || !$("ip") || $("ip").value) return;
+      if ($("in").value !== n0 || $("iq").value !== q0) return;   // 읽는 사이에 손으로 고침
+      clipTried[k] = 1; fillFields(c); $("ip").blur();
     }, function () {});
   } catch (e) {}
 }
@@ -957,6 +969,32 @@ function closeOv() { $("ov").style.display = "none"; }
 function typing() { var a = document.activeElement; return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")); }
 setInterval(function () { if (document.visibilityState === "visible" && ME.role && !busy && !typing()) load(true); }, 120000);
 document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && ME.role && !busy && Date.now() - lastLoad > 60000 && !typing()) load(true); });
+/* 앱에 들어올 때 클립보드에 배차 문구("울산1(SH) M_포항1 12/08 20:40 / 강원80바1902 정재철 010-…")가 있으면 그 배차 카드를 바로 열고 3칸을 채움.
+   같은 문구는 한 번만(다시 들어와도 같은 문구로 또 이동하지 않음) — 다시 쓰려면 [붙여넣기] 창 */
+var enterClipLast = null;
+try { enterClipLast = localStorage.getItem("ycp-enter-clip"); } catch (e) {}
+function enterClip() {
+  if (!ME.role || !data || busy || typing() || document.visibilityState !== "visible") return;
+  if ($("pp") && $("pp").style.display === "flex") return;   // 붙여넣기 창을 쓰는 중
+  var D0 = D, c0 = curId, s0 = JSON.stringify([draft, edit]);
+  function ok() {   // 클립보드 읽기·다른 날짜 조회 사이에 날짜·카드·입력이 바뀌었거나 저장 중이면 자동 진입 취소
+    return !!data && !busy && !typing() && D === D0 && curId === c0 && JSON.stringify([draft, edit]) === s0 && !($("pp") && $("pp").style.display === "flex");
+  }
+  try {
+    if (!(navigator.clipboard && navigator.clipboard.readText)) return;
+    navigator.clipboard.readText().then(function (t) {
+      var c = parseClip(t), k = [c.md, c.hm, c.camp, c.plate, c.name, c.phone].join("|");
+      if (!c.md || !c.hm || !c.plate || !(c.name || c.phone) || k === enterClipLast) return;
+      if (!ok()) return;
+      enterClipLast = k; try { localStorage.setItem("ycp-enter-clip", k); } catch (e) {}
+      useClip(t, ok);
+    }, function () {});
+  } catch (e) {}
+}
+var enterClipT = null;
+function enterClipSoon() { clearTimeout(enterClipT); enterClipT = setTimeout(enterClip, 400); }   // 창이 포커스를 받은 뒤 읽어야 클립보드를 줌
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") enterClipSoon(); });
+window.addEventListener("focus", enterClipSoon);
 /* 시작 */
 (function boot() {
   if (!window.supabase || !window.supabase.createClient) { $("main").innerHTML = "<div class=msg>화면 부품을 불러오지 못했어요.<br>인터넷 연결을 확인하고 앱을 다시 열어 주세요.</div>"; return; }
