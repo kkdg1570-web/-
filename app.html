@@ -832,15 +832,29 @@ var CLIP = null;
 function openPaste() { $("pp").style.display = "flex"; $("pta").value = ""; setTimeout(function () { $("pta").focus(); }, 60); }
 function closePaste() { $("pp").style.display = "none"; }
 function ptaIn(force) { var t = $("pta").value; if (parseClip(t).ok) { closePaste(); useClip(t); } else if (force) toast("차량번호나 연락처를 찾지 못했어요"); }
+/* 기사 이름 후보가 지명·노선·안내 낱말이거나 그런 낱말이 들어 있으면 이름으로 쓰지 않음(예: '울산 대전88아5533', '동탄허브 …', '창원2허브 010-…').
+   드물게 진짜 이름(예: 김경남)도 빈 칸이 되지만, 엉뚱한 이름이 들어가는 것보다 빈 칸이 안전 — 빈 칸은 손으로 넣음 */
+var NOT_NAME = /서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|창원|포항|김해|양산|동탄|기사|차량|차번|번호|연락|전화|이름|허브|센터|캠프|셔틀|회차|리버스|상차|하차|입차|임시|재수배|확정|물류|터미널/;
+function okName(n, c) {
+  if (!n || NOT_NAME.test(n) || (c.camp && c.camp.indexOf(n) >= 0)) return false;
+  if (data && data.rows && data.rows.some(function (r) { return (r.a + " " + r.b + " " + r.route).indexOf(n) >= 0; })) return false;   // 그날 상하차지·노선 이름
+  return true;
+}
 function parseClip(t) {
   var s = String(t || "").replace(/\r/g, ""), c = { ok: false, camp: "", md: "", hm: "", plate: "", name: "", phone: "" };
   var dm = s.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s+(\d{1,2})\s*:\s*(\d{2})/);
   if (dm) { c.md = (+dm[1]) + "/" + (+dm[2]); c.hm = ("0" + dm[3]).slice(-2) + ":" + dm[4]; c.camp = s.slice(0, dm.index).replace(/\s+/g, " ").trim().split("\n").pop().trim(); }
   var pm = s.match(/([가-힣]{2}\s?\d{2,3}\s?[가-힣]\s?\d{4}|\d{2,3}\s?[가-힣]\s?\d{4})/);
-  if (pm) { c.plate = pm[1].replace(/\s/g, ""); var nm = s.slice(pm.index + pm[0].length).match(/^[\s:·,\/-]*([가-힣]{2,4})(?![가-힣])/); if (nm) c.name = nm[1]; }
+  if (pm) {
+    c.plate = pm[1].replace(/\s/g, "");
+    var nm = s.slice(pm.index + pm[0].length).match(/^[\s:·,\/-]*([가-힣]{2,4})(?![가-힣\w(])/);   // "부산95아1719 김형우" (뒤에 숫자·영문·괄호가 붙은 '창원2허브'는 지명)
+    if (nm && okName(nm[1], c)) c.name = nm[1];
+    if (!c.name) { var bp = s.slice(0, pm.index).match(/(?:^|\n)[ \t]*([가-힣]{2,4})[ \t:·,\/-]*$/); if (bp && okName(bp[1], c)) c.name = bp[1]; }   // "이현기 대전88아5533" — 같은 줄 맨 앞 이름
+  }
   var ph = s.match(/(01\d)[-.\s]?(\d{3,4})[-.\s]?(\d{4})/);
   if (ph) c.phone = ph[1] + "-" + ph[2] + "-" + ph[3];
-  if (!c.name && ph) { var bn = s.slice(0, ph.index).match(/([가-힣]{2,4})\s*$/); if (bn && bn[1] !== c.camp) c.name = bn[1]; }
+  // 전화 바로 앞 이름 — 앞이 줄 처음·공백·구분자일 때만('창원2허브 010-…'의 '허브'는 지명 일부)
+  if (!c.name && ph) { var bn = s.slice(0, ph.index).match(/(?:^|[\s:·,\/-])([가-힣]{2,4})[\s:·,\/-]*$/); if (bn && okName(bn[1], c)) c.name = bn[1]; }
   c.ok = !!(c.plate || c.phone);
   return c;
 }
