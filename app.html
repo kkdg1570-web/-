@@ -473,11 +473,24 @@ function mapRow(o, d) {
     key: Date.parse(o.in_at) || Date.parse(date + "T" + (inT || "00:00") + ":00+09:00") || 0,
     st: st, conf: conf, ret: st === "회차", rev: str(o.section).indexOf("리버스") >= 0,
     miss: !conf || (st === "확정" && (!ls.plate || isTemp(ls.plate))),   // 미배차 탭: LS 대기 중 + LS 확정이지만 임시 차량(끝 0000)
-    ls: ls, plate: str(d.plate), name: str(d.driver_name), phone: str(d.driver_phone), version: Number(d.version) || 1,
+    ls: ls, lsHas: false,   // lsHas: 관제판엔 아직 '대기 중'(LS 수집 전)이지만 앱/관제판의 LS 등록이 이미 끝남 → [LS 수정]으로 보냄 (markLs가 켬)
+    plate: str(d.plate), name: str(d.driver_name), phone: str(d.driver_phone), version: Number(d.version) || 1,
     locked: !!d.locked, sms: d.safety_sms === true, res: "", resC: ""
   };
 }
 var ACTIVE = { queued: 1, saving: 1 }, OPEN = { pending: 1, processing: 1 };
+/* LS 저장 결과로 'LS에 이미 차가 들어갔다'를 알아냄 — LS 수집(5분)이 따라오기 전에도 다음 저장은 [LS 수정]으로 */
+// (서버는 [LS 수정]도 실제 LS가 '확정'일 때만 받음 — 그래서 등록이 실제로 끝난(done·modified) 경우만 수정으로 돌림)
+// colAt: 마지막으로 끝난 LS 수집의 시작 시각(ms). 저장이 끝난 뒤 시작한 수집이 있었는데도 '대기 중'이면 그 성공 기록은 낡은 것(취소·외부 변경 등) → 무시
+function markLs(r, x, colAt) {
+  if (!r || r.conf || !x || !(x.status === "done" || x.status === "modified")) return;
+  var fin = Date.parse(x.finished_at);
+  if (colAt && isFinite(fin) && colAt > fin) return;
+  r.lsHas = true;
+  var a = x.ls_after || {}, n = a.driver != null ? a.driver : (a.driver_name != null ? a.driver_name : a.name), ph = a.phone != null ? a.phone : a.driver_phone;
+  r.ls = { plate: a.plate != null ? str(a.plate) : (r.ls.plate || str(x.plate)), name: n != null ? str(n) : (r.ls.name || str(x.driver)), phone: ph != null ? str(ph) : (r.ls.phone || str(x.phone)) };   // 받은 칸만 덮고, 없으면 방금 보낸 값
+}
+function isMod(r) { return r.conf || r.lsHas; }
 function resOf(x, job) {
   var m = str(x.msg).replace(/\s*·?\s*막은 쓰기 요청.*$/, "").slice(0, 90), who = job && job.requested_by_name ? " · " + job.requested_by_name : "";
   switch (x.status) {
@@ -509,15 +522,17 @@ function fetchDay(date) {
     var ids = orders.map(function (o) { return o.order_id; });
     return Promise.all([
       Promise.all(chunk(ids, 150).map(function (c) { return q(sb.from("tms_dispatches").select("*").in("order_id", c)); })),
-      loadJobs(date)
+      loadJobs(date),
+      q(sb.from("tms_collect_runs").select("started_at,finished_at").not("finished_at", "is", null).order("started_at", { ascending: false }).limit(1)).catch(function () { return []; })
     ]).then(function (res) {
-      var dm = {}, rows = [], jr = res[1];
+      var dm = {}, rows = [], jr = res[1], cr = (res[2] || [])[0], colAt = cr ? Date.parse(cr.started_at) : NaN;
+      if (!isFinite(colAt)) colAt = 0;
       res[0].forEach(function (l) { (l || []).forEach(function (d) { dm[str(d.order_id)] = d; }); });
       orders.forEach(function (o) {
         var d = dm[str(o.order_id)];
         if (o.vanished || o.ls_status === "취소" || (d && d.deleted)) return;   // 관제판처럼 취소·LS에서 사라짐·숨김 줄은 뺌
         var r = mapRow(o, d), x = jr.map[r.id];
-        if (x) { var t = resOf(x.row, x.job); r.res = t[0]; r.resC = t[1]; }
+        if (x) { var t = resOf(x.row, x.job); r.res = t[0]; r.resC = t[1]; markLs(r, x.row, colAt); }
         rows.push(r);
       });
       rows.sort(function (a, b) { return (a.key - b.key) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
@@ -620,7 +635,7 @@ function render() {
   if (curId) { var k = rs.findIndex(function (r) { return r.id == curId; }); if (k >= 0) cur = k; }
   drawCard();
 }
-function btnLabel(r) { if (!canWrite()) return "보기 전용"; if (!canLs()) return "관제판에 저장"; return r.conf ? "LS 수정" : "LS 등록"; }
+function btnLabel(r) { if (!canWrite()) return "보기 전용"; if (!canLs()) return "관제판에 저장"; return isMod(r) ? "LS 수정" : "LS 등록"; }
 function drawCard() {
   var rs = rows(), n = rs.length;
   if (!n) { $("main").innerHTML = "<div class=msg>🎉 해당하는 건이 없어요</div>"; $("bs").disabled = true; $("bp").disabled = true; $("bn").disabled = true; curId = null; return; }
@@ -642,9 +657,10 @@ function drawCard() {
   else if (!ed) h += "<button class=edit onclick=\"openEdit('" + r.id + "')\">✏️ 차량 수정</button>";
   else {
     // 기본값 = 관제판 차량칸(dispatch) 그대로 — 관제판 [LS 수정]도 이 칸을 LS와 비교한다(빈 칸은 빈 칸, LS 값으로 채우지 않음). LS 현재 값은 위 상자에 보인다
-    var base = r.conf && r.miss && isTemp(r.plate) ? { p: "", n: r.name, q: r.phone } : { p: r.plate, n: r.name, q: r.phone };
+    var base = ((r.conf && r.miss) || r.lsHas) && isTemp(r.plate) ? { p: "", n: r.name, q: r.phone } : { p: r.plate, n: r.name, q: r.phone };
     var p = dr.p != null ? dr.p : base.p, nm = dr.n != null ? dr.n : base.n, qq = dr.q != null ? dr.q : base.q;
     if (r.conf) h += "<div class=note>아래는 관제판 차량칸 값이에요. LS와 다르게 바꿀 칸만 고치세요(빈 칸은 관제판 칸 그대로). 차를 바꾸면 기사·연락처도 꼭 넣어 주세요.</div>";
+    else if (r.lsHas) h += "<div class=note>LS에 이미 차량" + (r.ls.plate ? "(" + esc(r.ls.plate) + ")" : "") + "이 들어가 있어요. 제대로 된 차량·기사·연락처를 넣고 [LS 수정]을 누르세요.</div>";
     h += "<button class=pick onclick='openV()'>🚛 자주 쓰는 차량에서 고르기</button><div class=f><label class=fi><em>🚛</em><input id=ip placeholder='차량번호 · 탭하면 복사한 정보 자동 입력' value='" + esc(p) + "' oninput=sv() onpaste='pasteIn(event)' onfocus='autoClip()'></label>" +
       "<label class=fi><em>👤</em><input id=in placeholder='기사 이름' value='" + esc(nm) + "' oninput=sv() onpaste='pasteIn(event)'></label>" +
       "<label class=fi><em>📞</em><input id=iq type=tel placeholder='연락처' value='" + esc(qq) + "' oninput=\"fm(this);sv()\" onpaste='pasteIn(event)'></label></div>";
@@ -666,7 +682,7 @@ function openEdit(id) { edit[id] = true; drawCard(); }
 
 /* ---- 저장: ① 관제판 차량 칸(rpc_update_dispatch) → ② LS 등록·수정 요청(rpc_request_ls_save) ---- */
 function plan(r, plate, name, phone) {
-  if (!r.conf) {   // LS 등록(R43): 세 칸 모두
+  if (!isMod(r)) {   // LS 등록(R43): 세 칸 모두
     if (!plate) return { err: "차량번호를 넣어 주세요." };
     if (!(parsePlate(plate) || {}).valid) return { err: "차량번호 형식을 확인해 주세요. (예: 경남81사1740)" };
     if (!name) return { err: "기사 이름을 넣어 주세요." };
@@ -747,7 +763,7 @@ function startPoll() {
       jr.forEach(function (x) {
         if (ACTIVE[x.status]) cnt.act++; else if (x.status === "done" || x.status === "modified") cnt.ok++; else cnt.bad++;
         var r = data && data.date === str(jm[x.job_id] && jm[x.job_id].op_date).slice(0, 10) ? data.rows.find(function (z) { return z.id === str(x.order_id); }) : null;
-        if (r) { var t = resOf(x, jm[x.job_id]); r.res = t[0]; r.resC = t[1]; }
+        if (r) { var t = resOf(x, jm[x.job_id]); r.res = t[0]; r.resC = t[1]; markLs(r, x); }
       });
       if (!$("ip")) drawCard();   // 입력 중이면 카드를 다시 그리지 않음(입력이 지워지지 않게)
       if (!Object.keys(watch).length) {
